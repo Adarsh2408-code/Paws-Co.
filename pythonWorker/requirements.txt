@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pika
+python-multipart
+python-dotenv
+Pillow
+requests
+pyvips[binary]
+boto3

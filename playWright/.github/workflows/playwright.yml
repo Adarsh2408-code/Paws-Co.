@@ -1,0 +1,39 @@
+name: Playwright Tests
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+jobs:
+  test:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: lts/*
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 10
+    - name: Install Playwright e2e dependencies
+      working-directory: playWright
+      run: pnpm install
+    - name: Install Expo (sigma-platform) for web build
+      working-directory: sigma-platform
+      run: pnpm install
+    - name: Install Playwright Browsers
+      working-directory: playWright
+      run: pnpm exec playwright install --with-deps
+    - name: Run Playwright tests
+      working-directory: playWright
+      env:
+        E2E_LOGIN_EMAIL: ${{ secrets.E2E_LOGIN_EMAIL }}
+        E2E_LOGIN_PASSWORD: ${{ secrets.E2E_LOGIN_PASSWORD }}
+      run: pnpm exec playwright test
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: playwright-report
+        path: playWright/playwright-report/
+        retention-days: 30

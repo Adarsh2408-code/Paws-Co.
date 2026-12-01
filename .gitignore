@@ -1,0 +1,85 @@
+
+# .gitignore for .NET projects
+# Consolidated ignore file for Visual Studio / dotnet development
+
+# Build outputs
+[Bb]in/
+[Oo]bj/
+artifacts/
+publish/
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Rider
+*.sln.iml
+
+# VS Code
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# NuGet
+*.nupkg
+*.snupkg
+.nuget/packages/
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+
+# Test results and coverage
+TestResults/
+*.trx
+*.coverage
+coverage*/
+coverage*.xml
+coverage*.info
+
+# Logs
+*.log
+logs/
+
+# EF and local DBs
+*.mdf
+*.ldf
+*.db
+*.sqlite3
+*.db-journal
+
+# Publish and deploy
+*.pubxml
+*.publishproj
+PublishScripts/
+
+# Temporary files
+*.tmp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+wwwroot/node_modules/
+
+# Packaging and tooling
+*.binlog
+.tye/
+.paket/
+.fake/
+
+# Secrets
+secrets.json
+
+# Ignore bin/obj directories anywhere
+**/bin/
+**/obj/
+
+# End of .gitignore
+

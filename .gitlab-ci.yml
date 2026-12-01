@@ -1,0 +1,91 @@
+# CI/CD Pipeline for Sigma - .NET 10 Clean Architecture
+# Deploys to Windows IIS: C:\HostingSpaces\admin\sigma.trektrail.in\wwwroot
+#
+# Required CI/CD Variables (Settings > CI/CD > Variables):
+#   DEPLOY_HOST     - Windows server IP (e.g. 198.38.88.64)
+#   DEPLOY_USER     - Windows admin username
+#   DEPLOY_PASSWORD - Windows admin password (mark as Masked)
+#   IIS_SITE_NAME   - IIS website name (e.g. sigma.trektrail.in)
+
+variables:
+  DOTNET_VERSION: "10.0"
+  WEB_PROJECT_PATH: "src/Panacee.Sigma.Web/Panacee.Sigma.Web.csproj"
+  PUBLISH_OUTPUT: "$CI_PROJECT_DIR/publish"
+  DEPLOY_PATH: 'C:\HostingSpaces\admin\sigma.trektrail.in\wwwroot'
+  IIS_SITE_NAME: "sigma.trektrail.in"
+
+stages:
+  - build
+  - test
+  - deploy
+
+# ─── BUILD ───────────────────────────────────────────────────────────────────
+build_job:
+  stage: build
+  image: mcr.microsoft.com/dotnet/sdk:10.0.100-preview.7-noble
+  before_script:
+    - dotnet --version
+  script:
+    - echo "CI_COMMIT_SHA=$CI_COMMIT_SHA"
+    - echo "CI_COMMIT_REF_NAME=$CI_COMMIT_REF_NAME"
+    - git log -1 --oneline
+    - dotnet restore "$WEB_PROJECT_PATH"
+    - dotnet build "$WEB_PROJECT_PATH" --configuration Release --no-restore /p:GenerateDocumentationFile=false /p:GenerateDocumentAtBuild=false
+    - dotnet publish "$WEB_PROJECT_PATH" --configuration Release --output "$PUBLISH_OUTPUT" --no-restore /p:GenerateDocumentationFile=false /p:GenerateDocumentAtBuild=false
+  artifacts:
+    name: "sigma-build-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - publish/
+    expire_in: 2 hours
+  only:
+    - feature/amit
+    - main
+    - tags
+
+# ─── TEST ────────────────────────────────────────────────────────────────────
+# test_job:
+#   stage: test
+#   image: mcr.microsoft.com/dotnet/sdk:10.0.100-preview.7-noble
+#   script:
+#     - dotnet restore tests/Application.UnitTests/Panacee.Sigma.Application.UnitTests.csproj
+#     - dotnet restore tests/Domain.UnitTests/Panacee.Sigma.Domain.UnitTests.csproj
+#     - dotnet test tests/Application.UnitTests/Panacee.Sigma.Application.UnitTests.csproj --configuration Release --no-restore --verbosity normal --logger "junit;LogFilePath=test-results/app-unit-results.xml"
+#     - dotnet test tests/Domain.UnitTests/Panacee.Sigma.Domain.UnitTests.csproj --configuration Release --no-restore --verbosity normal --logger "junit;LogFilePath=test-results/domain-unit-results.xml"
+#   artifacts:
+#     when: always
+#     reports:
+#       junit:
+#         - test-results/app-unit-results.xml
+#         - test-results/domain-unit-results.xml
+#     expire_in: 1 week
+#   dependencies:
+#     - build_job
+#   only:
+#     - feature/amit
+#     - main
+#     - tags
+
+# ─── DEPLOY ──────────────────────────────────────────────────────────────────
+deploy_job:
+  stage: deploy
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache openssh-client sshpass zip
+    - cd publish && zip -r ../sigma-publish.zip . && cd ..
+  script:
+    # 1. Create C:\Temp on the server
+    - sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$DEPLOY_USER@$DEPLOY_HOST" "powershell.exe -NonInteractive -ExecutionPolicy Bypass -Command \"New-Item -ItemType Directory -Force -Path 'C:\\Temp'\""
+
+    # 2. Copy the zip to the server
+    - sshpass -p "$DEPLOY_PASSWORD" scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null sigma-publish.zip "$DEPLOY_USER@$DEPLOY_HOST:C:/Temp/sigma-publish.zip"
+
+    # 3. Stop site, stop app pool, kill w3wp, deploy, restart
+    - sshpass -p "$DEPLOY_PASSWORD" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$DEPLOY_USER@$DEPLOY_HOST" "powershell.exe -NonInteractive -ExecutionPolicy Bypass -Command \"Import-Module WebAdministration; Stop-WebSite -Name '$IIS_SITE_NAME' -ErrorAction SilentlyContinue; Stop-WebAppPool -Name '$IIS_SITE_NAME' -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3; Get-Process -Name w3wp -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2; New-Item -ItemType Directory -Force -Path '$DEPLOY_PATH'; Remove-Item -Path '$DEPLOY_PATH\\*' -Recurse -Force -ErrorAction SilentlyContinue; Expand-Archive -Path 'C:\\Temp\\sigma-publish.zip' -DestinationPath '$DEPLOY_PATH' -Force; Remove-Item 'C:\\Temp\\sigma-publish.zip' -Force; Start-WebAppPool -Name '$IIS_SITE_NAME' -ErrorAction SilentlyContinue; Start-WebSite -Name '$IIS_SITE_NAME'; Write-Host 'Deployment complete.'\""
+  environment:
+    name: production
+    url: http://sigma.trektrail.in
+  dependencies:
+    - build_job
+  only:
+    - main
+    - tags
