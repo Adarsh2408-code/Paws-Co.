@@ -83,3 +83,6 @@ secrets.json
 
 # End of .gitignore
 
+
+src/Panacee.Sigma.Web/appsettings.json
+src/Panacee.Sigma.Web/appsettings.PostgreSQL.json
