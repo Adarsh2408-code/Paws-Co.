@@ -29,6 +29,7 @@ export async function loadPersistedLanguage(): Promise<SupportedLanguage> {
     await i18n.changeLanguage(lang);
     return lang;
   } catch {
+    await i18n.changeLanguage('en');
     return 'en';
   }
 }

@@ -1,6 +1,9 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { NavigationContainer } from '@react-navigation/native';
+import {
+  createNavigationContainerRef,
+  NavigationContainer,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -19,7 +22,8 @@ import { ProductDetailScreen } from '../features/marketplace/screens/ProductDeta
 import { SearchResultsScreen } from '../features/marketplace/screens/SearchResultsScreen';
 import { WishlistScreen } from '../features/marketplace/screens/WishlistScreen';
 import { ScreenLoader, ToastProvider } from '../features/shared/components';
-import { useCart } from '../services/cartApi';
+import { cartApi, cartKeys, useCart } from '../services/cartApi';
+import { queryClient } from '../utils/queryClient';
 import { colors, radii } from '../theme/tokens';
 import type { CreateOrderResponseDto, Species } from '../types/marketplace';
 import { AuthProvider, useAuth } from './AuthContext';
@@ -53,6 +57,7 @@ export type RootMarketplaceStackParamList = {
 
 const Tab = createBottomTabNavigator<MarketplaceTabParamList>();
 const RootStack = createNativeStackNavigator<RootMarketplaceStackParamList>();
+const navigationRef = createNavigationContainerRef<RootMarketplaceStackParamList>();
 
 const homeSvg = (color: string) =>
   `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
@@ -179,12 +184,40 @@ function Navigation() {
   const { isAuthenticated, isLoading } = useAuth();
   const pendingCheckoutAfterAuth = useRef(false);
 
+  useEffect(() => {
+    if (!isAuthenticated || !pendingCheckoutAfterAuth.current) {
+      return;
+    }
+
+    pendingCheckoutAfterAuth.current = false;
+
+    const completeCheckoutRedirect = async () => {
+      try {
+        await cartApi.mergeGuestCartIntoServer();
+        await queryClient.invalidateQueries({ queryKey: cartKeys.all });
+      } catch (e) {
+        console.warn('Navigation: Guest cart merge before checkout failed', e);
+      }
+
+      if (!navigationRef.isReady()) {
+        return;
+      }
+
+      if (navigationRef.canGoBack()) {
+        navigationRef.goBack();
+      }
+      navigationRef.navigate('Checkout');
+    };
+
+    void completeCheckoutRedirect();
+  }, [isAuthenticated]);
+
   if (isLoading) {
     return <ScreenLoader label="Preparing Paws-Co..." />;
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <RootStack.Navigator screenOptions={{ headerShown: false }}>
         <RootStack.Screen name="Tabs">
           {({ navigation }) => (
