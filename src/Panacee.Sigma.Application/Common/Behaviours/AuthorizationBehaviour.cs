@@ -31,30 +31,30 @@ public class AuthorizationBehaviour<TRequest, TResponse> : IPipelineBehavior<TRe
                 throw new UnauthorizedAccessException();
             }
 
-            // Role-based authorization
+            // Role-based authorization: each [Authorize(Roles = ...)] attribute must be satisfied (AND across attributes, OR within each attribute)
             var authorizeAttributesWithRoles = authorizeAttributes.Where(a => !string.IsNullOrWhiteSpace(a.Roles));
 
             if (authorizeAttributesWithRoles.Any())
             {
-                var authorized = false;
-
-                foreach (var roles in authorizeAttributesWithRoles.Select(a => a.Roles.Split(',')))
+                foreach (var roles in authorizeAttributesWithRoles.Select(a =>
+                    a.Roles.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))
                 {
+                    var authorizedForAttribute = false;
+
                     foreach (var role in roles)
                     {
-                        var isInRole = _user.Roles?.Any(x => role == x)??false;
+                        var isInRole = _user.Roles?.Any(x => string.Equals(role, x?.Trim(), StringComparison.Ordinal)) ?? false;
                         if (isInRole)
                         {
-                            authorized = true;
+                            authorizedForAttribute = true;
                             break;
                         }
                     }
-                }
 
-                // Must be a member of at least one role in roles
-                if (!authorized)
-                {
-                    throw new ForbiddenAccessException();
+                    if (!authorizedForAttribute)
+                    {
+                        throw new ForbiddenAccessException();
+                    }
                 }
             }
 
