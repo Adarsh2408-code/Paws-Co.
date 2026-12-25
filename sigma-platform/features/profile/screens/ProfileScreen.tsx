@@ -1,5 +1,4 @@
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { VideoView, useVideoPlayer } from "expo-video";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -11,16 +10,7 @@ import type { ProfileStackParamList } from "../../../navigation/types";
 import { useAuth } from "../../../navigation/AuthContext";
 
 function ProfileVideoTile({ uri }: { uri: string }) {
-  const player = useVideoPlayer({ uri }, (instance) => {
-    instance.loop = true;
-    instance.muted = true;
-  });
-
-  useEffect(() => {
-    player.play();
-  }, [player]);
-
-  return <VideoView player={player} style={styles.tileImage} contentFit="cover" nativeControls={false} />;
+  return <Image source={{ uri }} style={styles.tileImage} resizeMode="cover" />;
 }
 
 export default function ProfileScreen() {

@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
 import { getProfileBootstrap } from "../services/profileService";
-import { getSavedPosts } from "../../feed/services/savedPostService";
 import type { ProfileScreenModel, ProfileSummary } from "../types/profile.types";
 import { useAuth } from "../../../navigation/AuthContext";
 import ApiClient from "../../../services/ApiClient";
-import { getConnectionCount } from "../../social/services/socialApi";
 
 type BackendPost = {
   id: number;
@@ -46,28 +44,21 @@ export function useProfileScreenData() {
 
       if (userId) {
         try {
-          const [followersRes, followingRes, connRes, postsRes, storiesRes, savedRes] = await Promise.all([
+          const [followersRes, followingRes, postsRes, storiesRes] = await Promise.all([
             ApiClient.get<number>(`/Follows/${userId}/followers/count`),
             ApiClient.get<number>(`/Follows/${userId}/following/count`),
-            getConnectionCount(userId).catch(() => 0),
             ApiClient.get<BackendPost[]>(`/Posts`, { params: { userId } }),
             ApiClient.get<BackendStory[]>(`/Stories`, { params: { activeOnly: true } }),
-            getSavedPosts(),
           ]);
           followers = String(followersRes.data ?? 0);
           following = String(followingRes.data ?? 0);
-          connections = String(connRes ?? 0);
+          connections = "0";
           const loadedPosts = Array.isArray(postsRes.data) ? postsRes.data : [];
           postsList = loadedPosts.filter(
             (post) => post.postType !== 4 && typeof post.mediaUrl === "string" && post.mediaUrl.length > 0,
           );
           postsCount = String(postsList.length);
-
-          const loadedSaved = Array.isArray(savedRes) ? savedRes : [];
-          const mappedSaved: BackendPost[] = loadedSaved
-            .map((s) => s.savedPost)
-            .filter((p): p is NonNullable<typeof p> => !!p);
-          setSavedPosts(mappedSaved);
+          setSavedPosts([]);
 
           const storyPostIds = new Set(
             loadedPosts

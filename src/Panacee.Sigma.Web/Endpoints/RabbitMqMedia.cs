@@ -76,7 +76,8 @@ public class RabbitMqMedia : EndpointGroupBase
             logger.LogInformation("Queued media job on {Queue}. Key={Key}", MediaQueueConstants.ProcessQueue, uploadResult.Key);
 
             return TypedResults.Accepted(
-                value: new
+                (string?)null,
+                new
                 {
                     Message = "File uploaded and task queued",
                     S3Key = uploadResult.Key,

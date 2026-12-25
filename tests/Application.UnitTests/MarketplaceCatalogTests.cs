@@ -49,8 +49,8 @@ public class MarketplaceCatalogTests
         Assert.That(await db.Coupons.CountAsync(), Is.EqualTo(2));
 
         var search = new EfCatalogSearchService(db);
-        var dogFood = await search.SearchProductsAsync(new CatalogSearchRequest(
-            Species: "dog",
+        var dogFood = await search.SearchAsync(new CatalogSearchQuery(
+            Species: PetSpecies.Dog,
             Sort: "price_asc",
             Page: 1,
             PageSize: 10));
@@ -64,7 +64,7 @@ public class MarketplaceCatalogTests
         {
             ProductId = product.Id,
             Sku = "TEST-CHEAP",
-            Title = "Trial 100g",
+            Label = "Trial 100g",
             PricePaise = 9900,
             StockQuantity = 5,
             IsActive = true
@@ -110,7 +110,7 @@ public class MarketplaceCatalogTests
         });
         await db.SaveChangesAsync();
 
-        var cat = await db.Categories.FirstAsync(c => c.ParentId != null);
+        var cat = await db.Categories.FirstAsync(c => c.ParentCategoryId != null);
         var endpoints = new SellerProductsEndpoints();
         var result = await endpoints.CreateProduct(
             new CreateSellerProductRequest("Test Item", cat.Id, null, null, "dog", "adult", "all", null),

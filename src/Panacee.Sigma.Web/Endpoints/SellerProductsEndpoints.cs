@@ -67,11 +67,11 @@ public class SellerProductsEndpoints : EndpointGroupBase
             BrandId = request.BrandId,
             Title = request.Title.Trim(),
             Slug = slug,
-            Description = request.Description?.Trim(),
-            Species = request.Species?.Trim().ToLowerInvariant(),
-            LifeStage = request.LifeStage?.Trim().ToLowerInvariant(),
-            BreedSize = request.BreedSize?.Trim().ToLowerInvariant(),
-            DietaryTags = request.DietaryTags?.Trim(),
+            Description = request.Description?.Trim() ?? string.Empty,
+            Species = Enum.TryParse<PetSpecies>(request.Species, true, out var sp) ? sp : PetSpecies.Dog,
+            LifeStage = Enum.TryParse<PetLifeStage>(request.LifeStage, true, out var ls) ? ls : PetLifeStage.AllStages,
+            BreedSize = Enum.TryParse<PetBreedSize>(request.BreedSize, true, out var bs) ? bs : PetBreedSize.AllSizes,
+            DietaryTagsCsv = request.DietaryTags?.Trim(),
             Status = ProductStatus.Draft
         };
 
@@ -81,13 +81,12 @@ public class SellerProductsEndpoints : EndpointGroupBase
             {
                 product.Variants.Add(new ProductVariant
                 {
-                    ProductId = 0,
                     Sku = v.Sku.Trim(),
-                    Title = v.Title.Trim(),
+                    Label = v.Title.Trim(),
                     PricePaise = v.PricePaise,
-                    MrpPaise = v.MrpPaise,
+                    MrpPaise = v.MrpPaise ?? v.PricePaise,
                     StockQuantity = v.StockQuantity,
-                    WeightGrams = v.WeightGrams,
+                    WeightGrams = v.WeightGrams ?? 0,
                     IsActive = true
                 });
             }
@@ -128,11 +127,14 @@ public class SellerProductsEndpoints : EndpointGroupBase
         product.Title = request.Title.Trim();
         product.CategoryId = request.CategoryId;
         product.BrandId = request.BrandId;
-        product.Description = request.Description?.Trim();
-        product.Species = request.Species?.Trim().ToLowerInvariant();
-        product.LifeStage = request.LifeStage?.Trim().ToLowerInvariant();
-        product.BreedSize = request.BreedSize?.Trim().ToLowerInvariant();
-        product.DietaryTags = request.DietaryTags?.Trim();
+        product.Description = request.Description?.Trim() ?? string.Empty;
+        if (Enum.TryParse<PetSpecies>(request.Species, true, out var sp))
+            product.Species = sp;
+        if (Enum.TryParse<PetLifeStage>(request.LifeStage, true, out var ls))
+            product.LifeStage = ls;
+        if (Enum.TryParse<PetBreedSize>(request.BreedSize, true, out var bs))
+            product.BreedSize = bs;
+        product.DietaryTagsCsv = request.DietaryTags?.Trim();
 
         await context.SaveChangesAsync(ct);
 
@@ -163,7 +165,7 @@ public class SellerProductsEndpoints : EndpointGroupBase
             return TypedResults.Forbid();
 
         if (!Enum.TryParse<ProductStatus>(request.Status, ignoreCase: true, out var status))
-            return TypedResults.BadRequest("Status must be Draft, Active, or Archived.");
+            return TypedResults.BadRequest("Status must be Draft, PendingReview, Active, or Archived.");
 
         product.Status = status;
         await context.SaveChangesAsync(ct);
@@ -198,11 +200,11 @@ public class SellerProductsEndpoints : EndpointGroupBase
         {
             ProductId = product.Id,
             Sku = request.Sku.Trim(),
-            Title = request.Title.Trim(),
+            Label = request.Title.Trim(),
             PricePaise = request.PricePaise,
-            MrpPaise = request.MrpPaise,
+            MrpPaise = request.MrpPaise ?? request.PricePaise,
             StockQuantity = request.StockQuantity,
-            WeightGrams = request.WeightGrams,
+            WeightGrams = request.WeightGrams ?? 0,
             IsActive = true
         };
 
@@ -211,7 +213,7 @@ public class SellerProductsEndpoints : EndpointGroupBase
         await context.SaveChangesAsync(ct);
 
         return TypedResults.Created($"/api/seller/products/{product.Id}/variants/{variant.Id}",
-            new ProductVariantDto(variant.Id, variant.Sku, variant.Title, variant.PricePaise, variant.MrpPaise, variant.StockQuantity, variant.WeightGrams, variant.IsActive));
+            new ProductVariantDto(variant.Id, variant.Sku, variant.Label, variant.PricePaise, variant.MrpPaise, variant.StockQuantity, variant.WeightGrams, variant.IsActive));
     }
 
     public async Task<Results<Ok<ProductVariantDto>, NotFound, ForbidHttpResult>> UpdateVariant(
@@ -241,18 +243,18 @@ public class SellerProductsEndpoints : EndpointGroupBase
             return TypedResults.NotFound();
 
         variant.Sku = request.Sku.Trim();
-        variant.Title = request.Title.Trim();
+        variant.Label = request.Title.Trim();
         variant.PricePaise = request.PricePaise;
-        variant.MrpPaise = request.MrpPaise;
+        variant.MrpPaise = request.MrpPaise ?? request.PricePaise;
         variant.StockQuantity = request.StockQuantity;
-        variant.WeightGrams = request.WeightGrams;
+        variant.WeightGrams = request.WeightGrams ?? variant.WeightGrams;
         if (request.IsActive.HasValue)
             variant.IsActive = request.IsActive.Value;
 
         RecalculateMinPrice(product);
         await context.SaveChangesAsync(ct);
 
-        return TypedResults.Ok(new ProductVariantDto(variant.Id, variant.Sku, variant.Title, variant.PricePaise, variant.MrpPaise, variant.StockQuantity, variant.WeightGrams, variant.IsActive));
+        return TypedResults.Ok(new ProductVariantDto(variant.Id, variant.Sku, variant.Label, variant.PricePaise, variant.MrpPaise, variant.StockQuantity, variant.WeightGrams, variant.IsActive));
     }
 
     public async Task<Results<NoContent, NotFound, ForbidHttpResult>> ArchiveVariant(
@@ -293,7 +295,7 @@ public class SellerProductsEndpoints : EndpointGroupBase
             return null;
 
         return await context.SellerProfiles
-            .FirstOrDefaultAsync(s => s.UserId == userId && s.KycStatus == KycStatus.Approved && !s.IsSuspended, ct);
+            .FirstOrDefaultAsync(s => s.UserId == userId && s.KycStatus == KycStatus.Approved, ct);
     }
 
     public static void RecalculateMinPrice(Product product)

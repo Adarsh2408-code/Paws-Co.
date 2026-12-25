@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Panacee.Sigma.Application.Common.Interfaces;
 using Panacee.Sigma.Domain.Constants;
 using Panacee.Sigma.Domain.Entities;
+using Panacee.Sigma.Domain.Enums;
 
 namespace Panacee.Sigma.Web.Endpoints;
 
@@ -27,26 +28,27 @@ public class CategoriesEndpoints : EndpointGroupBase
             .ThenBy(c => c.Name)
             .ToListAsync(ct);
 
-        var roots = all.Where(c => c.ParentId is null);
+        var roots = all.Where(c => c.ParentCategoryId is null);
         if (!string.IsNullOrWhiteSpace(species))
         {
             var s = species.Trim().ToLowerInvariant();
             roots = roots.Where(c => c.Slug.Equals(s, StringComparison.OrdinalIgnoreCase) ||
-                                     c.Name.Equals(s, StringComparison.OrdinalIgnoreCase));
+                                     c.Name.Equals(s, StringComparison.OrdinalIgnoreCase) ||
+                                     (c.Species.HasValue && c.Species.Value.ToString().Equals(s, StringComparison.OrdinalIgnoreCase)));
         }
 
-        var lookup = all.ToLookup(c => c.ParentId);
+        var lookup = all.ToLookup(c => c.ParentCategoryId);
 
         List<CategoryTreeDto> BuildChildren(int parentId) =>
             lookup[parentId]
                 .Select(c => new CategoryTreeDto(
-                    c.Id, c.Name, c.Slug, c.Description, c.ReturnWindowDays, c.SortOrder, c.IconUrl,
+                    c.Id, c.Name, c.Slug, null, c.ReturnWindowDays, c.SortOrder, null,
                     BuildChildren(c.Id)))
                 .ToList();
 
         var tree = roots
             .Select(r => new CategoryTreeDto(
-                r.Id, r.Name, r.Slug, r.Description, r.ReturnWindowDays, r.SortOrder, r.IconUrl,
+                r.Id, r.Name, r.Slug, null, r.ReturnWindowDays, r.SortOrder, null,
                 BuildChildren(r.Id)))
             .ToList();
 
@@ -92,27 +94,25 @@ public class AdminCategoriesEndpoints : EndpointGroupBase
         IApplicationDbContext context,
         CancellationToken ct)
     {
-        var sector = await context.Sectors.FirstOrDefaultAsync(ct);
-        if (sector is null)
-            return TypedResults.BadRequest("No active sector found.");
+        PetSpecies? parsedSpecies = Enum.TryParse<PetSpecies>(request.Species, true, out var sp) ? sp : null;
 
         var category = new Category
         {
-            SectorId = request.SectorId ?? sector.Id,
-            ParentId = request.ParentId,
+            ParentCategoryId = request.ParentId,
             Name = request.Name.Trim(),
             Slug = request.Slug.Trim().ToLowerInvariant(),
-            Description = request.Description?.Trim(),
+            Species = parsedSpecies,
             ReturnWindowDays = request.ReturnWindowDays ?? 7,
+            IsConsumable = request.IsConsumable ?? false,
+            CommissionRateBpsOverride = request.CommissionRateBpsOverride,
             SortOrder = request.SortOrder,
-            IsActive = request.IsActive,
-            IconUrl = request.IconUrl?.Trim()
+            IsActive = request.IsActive
         };
 
         context.Categories.Add(category);
         await context.SaveChangesAsync(ct);
 
-        var dto = new CategoryTreeDto(category.Id, category.Name, category.Slug, category.Description, category.ReturnWindowDays, category.SortOrder, category.IconUrl, new());
+        var dto = new CategoryTreeDto(category.Id, category.Name, category.Slug, request.Description, category.ReturnWindowDays, category.SortOrder, request.IconUrl, new());
         return TypedResults.Created($"/api/categories/{category.Slug}", dto);
     }
 
@@ -126,18 +126,21 @@ public class AdminCategoriesEndpoints : EndpointGroupBase
         if (category is null)
             return TypedResults.NotFound();
 
-        category.ParentId = request.ParentId;
+        category.ParentCategoryId = request.ParentId;
         category.Name = request.Name.Trim();
         category.Slug = request.Slug.Trim().ToLowerInvariant();
-        category.Description = request.Description?.Trim();
+        if (Enum.TryParse<PetSpecies>(request.Species, true, out var sp))
+            category.Species = sp;
         category.ReturnWindowDays = request.ReturnWindowDays ?? category.ReturnWindowDays;
+        if (request.IsConsumable.HasValue)
+            category.IsConsumable = request.IsConsumable.Value;
+        category.CommissionRateBpsOverride = request.CommissionRateBpsOverride;
         category.SortOrder = request.SortOrder;
         category.IsActive = request.IsActive;
-        category.IconUrl = request.IconUrl?.Trim();
 
         await context.SaveChangesAsync(ct);
 
-        return TypedResults.Ok(new CategoryTreeDto(category.Id, category.Name, category.Slug, category.Description, category.ReturnWindowDays, category.SortOrder, category.IconUrl, new()));
+        return TypedResults.Ok(new CategoryTreeDto(category.Id, category.Name, category.Slug, request.Description, category.ReturnWindowDays, category.SortOrder, request.IconUrl, new()));
     }
 
     public async Task<Results<NoContent, NotFound>> DeleteCategory(
@@ -172,13 +175,8 @@ public class AdminBrandsEndpoints : EndpointGroupBase
         IApplicationDbContext context,
         CancellationToken ct)
     {
-        var sector = await context.Sectors.FirstOrDefaultAsync(ct);
-        if (sector is null)
-            return TypedResults.BadRequest("No active sector found.");
-
         var brand = new Brand
         {
-            SectorId = request.SectorId ?? sector.Id,
             Name = request.Name.Trim(),
             Slug = request.Slug.Trim().ToLowerInvariant(),
             LogoUrl = request.LogoUrl?.Trim(),
@@ -247,7 +245,10 @@ public record UpsertCategoryRequest(
     int? ReturnWindowDays,
     int SortOrder = 0,
     bool IsActive = true,
-    string? IconUrl = null);
+    string? IconUrl = null,
+    string? Species = null,
+    bool? IsConsumable = null,
+    int? CommissionRateBpsOverride = null);
 
 public record UpsertBrandRequest(
     int? SectorId,

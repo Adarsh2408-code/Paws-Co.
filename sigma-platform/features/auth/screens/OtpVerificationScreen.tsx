@@ -299,8 +299,7 @@ export default function OtpVerificationScreen() {
     verifyOtpMutation.isPending ||
     registerMutation.isPending ||
     loginMutation.isPending ||
-    updateDetailsMutation.isPending ||
-    isBusy;
+    updateDetailsMutation.isPending;
 
   return (
     <SafeAreaView style={styles.safeArea}>

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import RestAuthService from '../../../services/RestAuthService';
+import { cartApi } from '../../../services/cartApi';
 import { AuthStorage } from '../../../utils/AuthStorage';
 import { registerDeviceSessionAfterAuth } from '../../../utils/deviceSessionRegistration';
 import { useAuth } from '../../../navigation/AuthContext';
@@ -44,6 +45,14 @@ export function useLoginMutation(options: { autoUpdate?: boolean } = { autoUpdat
           user || { email: '', fullName: 'User', id: '', userName: '' } as any,
           data.accessToken
         );
+      }
+
+      // Automatically merge any AsyncStorage guest cart items into the server cart
+      try {
+        await cartApi.mergeGuestCartOnLogin();
+        await queryClient.invalidateQueries({ queryKey: ["cart"] });
+      } catch (mergeErr) {
+        console.warn("useLoginMutation: Guest cart merge failed", mergeErr);
       }
 
       queryClient.setQueryData(["login"], data);

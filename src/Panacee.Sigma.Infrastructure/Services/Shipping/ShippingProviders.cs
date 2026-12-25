@@ -69,6 +69,21 @@ public class ShiprocketShippingProvider : IShippingProvider
 
 public class DevPaymentGateway : IPaymentGateway
 {
+    public string GatewayName => "DevMock";
+
+    public Task<GatewayOrderResult> CreateOrderAsync(
+        long amountPaise,
+        string currency,
+        string receipt,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new GatewayOrderResult(
+            GatewayName,
+            $"order_dev_{Guid.NewGuid().ToString("N")[..10]}",
+            currency,
+            amountPaise));
+
+    public bool VerifyWebhookSignature(byte[] rawBody, string? signatureHeader) => true;
+
     public Task<RefundResult> RefundAsync(string paymentRef, long amountPaise, string reason, CancellationToken ct = default)
     {
         var refundRef = $"rfnd_dev_{Guid.NewGuid().ToString("N")[..10]}";

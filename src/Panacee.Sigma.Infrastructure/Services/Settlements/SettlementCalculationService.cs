@@ -78,29 +78,31 @@ public class SettlementCalculationService
         settlement.PaidAt = DateTimeOffset.UtcNow;
 
         // Balanced double-entry ledger rows for settlement payout
-        _context.LedgerEntries.Add(new LedgerEntry
+        var txGroupId = Guid.NewGuid();
+        if (settlement.NetPayoutPaise > 0)
         {
-            AccountCode = $"seller_payable:{settlement.SellerProfileId}",
-            EntryType = LedgerEntryType.SettlementPayout,
-            DebitPaise = settlement.NetPayoutPaise,
-            CreditPaise = 0,
-            SettlementId = settlement.Id,
-            SellerProfileId = settlement.SellerProfileId,
-            Reference = payoutReference,
-            Note = "Seller settlement payout debit"
-        });
+            _context.LedgerEntries.Add(new LedgerEntry
+            {
+                TransactionGroupId = txGroupId,
+                EntryType = LedgerEntryType.SettlementPayout,
+                AccountType = LedgerAccountType.SellerPayable,
+                Direction = LedgerDirection.Debit,
+                AmountPaise = settlement.NetPayoutPaise,
+                SettlementId = settlement.Id,
+                Description = $"Seller settlement payout debit ({payoutReference})"
+            });
 
-        _context.LedgerEntries.Add(new LedgerEntry
-        {
-            AccountCode = "platform_bank",
-            EntryType = LedgerEntryType.SettlementOffset,
-            DebitPaise = 0,
-            CreditPaise = settlement.NetPayoutPaise,
-            SettlementId = settlement.Id,
-            SellerProfileId = settlement.SellerProfileId,
-            Reference = payoutReference,
-            Note = "Platform bank payout credit"
-        });
+            _context.LedgerEntries.Add(new LedgerEntry
+            {
+                TransactionGroupId = txGroupId,
+                EntryType = LedgerEntryType.SettlementOffset,
+                AccountType = LedgerAccountType.Cash,
+                Direction = LedgerDirection.Credit,
+                AmountPaise = settlement.NetPayoutPaise,
+                SettlementId = settlement.Id,
+                Description = $"Platform bank payout credit ({payoutReference})"
+            });
+        }
 
         await _context.SaveChangesAsync(ct);
         return settlement;

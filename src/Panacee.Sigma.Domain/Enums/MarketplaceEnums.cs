@@ -48,6 +48,14 @@ public enum MediaProcessingStatus
     Failed = 3
 }
 
+public enum MediaStatus
+{
+    Pending = 0,
+    Processing = 1,
+    Ready = 2,
+    Failed = 3
+}
+
 public enum PaymentMethod
 {
     Prepaid = 0,
@@ -104,7 +112,12 @@ public enum LedgerEntryType
     SellerPayable = 4,
     Refund = 5,
     CodRemittance = 6,
-    SettlementPayout = 7
+    SettlementPayout = 7,
+    SaleCredit = 8,
+    CommissionDebit = 9,
+    FeeDebit = 10,
+    RefundDebit = 11,
+    SettlementOffset = 12
 }
 
 public enum LedgerAccountType
@@ -140,5 +153,6 @@ public enum OutboxEventStatus
 public enum CouponDiscountType
 {
     FlatPaise = 0,
-    PercentBps = 1
+    PercentBps = 1,
+    Percent = 1
 }

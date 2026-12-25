@@ -1,6 +1,7 @@
 import type { ContentType } from "../features/engagement/types/engagement.types";
 import type { NavigatorScreenParams } from "@react-navigation/native";
-import type { CreateStackParamList } from "../features/create/types/create.navigation.types";
+
+type CreateStackParamList = Record<string, undefined>;
 
 export type AuthStackParamList = {
   Splash: undefined;

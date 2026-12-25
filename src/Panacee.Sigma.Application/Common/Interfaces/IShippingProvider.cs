@@ -31,8 +31,3 @@ public interface IShippingProvider
 }
 
 public record RefundResult(bool Succeeded, string RefundRef, string? Error = null);
-
-public interface IPaymentGateway
-{
-    Task<RefundResult> RefundAsync(string paymentRef, long amountPaise, string reason, CancellationToken ct = default);
-}

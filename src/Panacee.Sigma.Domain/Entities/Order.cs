@@ -37,13 +37,18 @@ public class SubOrder : BaseAuditableEntity
     public long ShippingPaise { get; set; }
     public long TaxPaise { get; set; }
     public long CommissionPaise { get; set; }
+    public long FeesPaise { get; set; }
+    public long RefundedPaise { get; set; }
     public long TotalPaise { get; set; }
     public long CodFeePaise { get; set; }
 
     public string? TrackingNumber { get; set; }
     public string? CourierName { get; set; }
     public string? AwbUrl { get; set; }
+    public DateTimeOffset? ShippedAt { get; set; }
     public DateTimeOffset? DeliveredAt { get; set; }
+    public bool IsSettled { get; set; }
+    public int? SettlementId { get; set; }
 
     public ICollection<OrderItem> Items { get; set; } = new List<OrderItem>();
     public ICollection<Shipment> Shipments { get; set; } = new List<Shipment>();

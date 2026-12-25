@@ -57,24 +57,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
     public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
-
-    public DbSet<Order> Orders => Set<Order>();
-
-    public DbSet<SubOrder> SubOrders => Set<SubOrder>();
-
     public DbSet<SubOrderItem> SubOrderItems => Set<SubOrderItem>();
-
-    public DbSet<SubOrderStatusHistory> SubOrderStatusHistories => Set<SubOrderStatusHistory>();
-
-    public DbSet<ReturnRequest> ReturnRequests => Set<ReturnRequest>();
-
-    public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
-
-    public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
-
-    public DbSet<Settlement> Settlements => Set<Settlement>();
-
-    public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

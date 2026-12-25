@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Panacee.Sigma.Application.Common.Interfaces;
@@ -28,7 +29,6 @@ public class SellerProfileEndpoints : EndpointGroupBase
 
         var seller = await context.SellerProfiles
             .AsNoTracking()
-            .Include(s => s.PickupAddresses)
             .FirstOrDefaultAsync(s => s.UserId == currentUser.Id, ct);
 
         if (seller is null)
@@ -64,33 +64,28 @@ public class SellerProfileEndpoints : EndpointGroupBase
         var slugBase = Slugify(request.StoreName);
         var slug = $"{slugBase}-{Guid.NewGuid().ToString("N")[..6]}";
 
+        var pickupAddress = new PickupAddressDto(
+            0,
+            request.AddressLabel?.Trim() ?? "Primary Warehouse",
+            request.ContactName?.Trim() ?? request.StoreName.Trim(),
+            request.Phone?.Trim() ?? string.Empty,
+            request.AddressLine1.Trim(),
+            request.AddressLine2?.Trim(),
+            request.City.Trim(),
+            request.State.Trim(),
+            request.Pincode.Trim(),
+            true);
+
         var seller = new SellerProfile
         {
             UserId = currentUser.Id,
             StoreName = request.StoreName.Trim(),
             Slug = slug,
-            Description = request.Description?.Trim(),
             Pan = request.Pan.Trim().ToUpperInvariant(),
             Gstin = string.IsNullOrWhiteSpace(request.Gstin) ? null : request.Gstin.Trim().ToUpperInvariant(),
-            ContactPhone = request.Phone?.Trim(),
-            ContactEmail = request.Email?.Trim(),
-            RegisteredAddress = $"{request.AddressLine1.Trim()}, {request.City.Trim()}, {request.State.Trim()} {request.Pincode.Trim()}",
+            PickupAddressJson = JsonSerializer.Serialize(pickupAddress),
             KycStatus = KycStatus.Submitted
         };
-
-        seller.PickupAddresses.Add(new SellerPickupAddress
-        {
-            SellerId = 0,
-            Label = request.AddressLabel?.Trim() ?? "Primary Warehouse",
-            ContactName = request.ContactName?.Trim() ?? request.StoreName.Trim(),
-            Phone = request.Phone?.Trim() ?? string.Empty,
-            AddressLine1 = request.AddressLine1.Trim(),
-            AddressLine2 = request.AddressLine2?.Trim(),
-            City = request.City.Trim(),
-            State = request.State.Trim(),
-            Pincode = request.Pincode.Trim(),
-            IsDefault = true
-        });
 
         context.SellerProfiles.Add(seller);
         await context.SaveChangesAsync(ct);
@@ -98,22 +93,39 @@ public class SellerProfileEndpoints : EndpointGroupBase
         return TypedResults.Created($"/api/seller/profile", ToDto(seller));
     }
 
-    internal static SellerProfileDto ToDto(SellerProfile s) => new(
-        s.Id,
-        s.UserId,
-        s.StoreName,
-        s.Slug,
-        s.Description,
-        s.KycStatus.ToString(),
-        s.KycRejectionReason,
-        s.IsSuspended,
-        s.IsVerifiedBadge,
-        !string.IsNullOrEmpty(s.Pan) ? $"***{s.Pan[^Math.Min(4, s.Pan.Length)..]}" : null,
-        !string.IsNullOrEmpty(s.Gstin) ? $"***{s.Gstin[^Math.Min(4, s.Gstin.Length)..]}" : null,
-        s.AverageRating,
-        s.RatingCount,
-        s.PickupAddresses.Select(a => new PickupAddressDto(
-            a.Id, a.Label, a.ContactName, a.Phone, a.AddressLine1, a.AddressLine2, a.City, a.State, a.Pincode, a.IsDefault)).ToList());
+    internal static SellerProfileDto ToDto(SellerProfile s)
+    {
+        var addresses = new List<PickupAddressDto>();
+        if (!string.IsNullOrWhiteSpace(s.PickupAddressJson) && s.PickupAddressJson != "{}")
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<PickupAddressDto>(s.PickupAddressJson);
+                if (parsed is not null)
+                    addresses.Add(parsed);
+            }
+            catch (JsonException)
+            {
+                // Ignore malformed JSON snapshot
+            }
+        }
+
+        return new SellerProfileDto(
+            s.Id,
+            s.UserId,
+            s.StoreName,
+            s.Slug,
+            null,
+            s.KycStatus.ToString(),
+            null,
+            s.KycStatus == KycStatus.Suspended,
+            s.KycStatus == KycStatus.Approved,
+            !string.IsNullOrEmpty(s.Pan) ? $"***{s.Pan[^Math.Min(4, s.Pan.Length)..]}" : null,
+            !string.IsNullOrEmpty(s.Gstin) ? $"***{s.Gstin[^Math.Min(4, s.Gstin.Length)..]}" : null,
+            0,
+            0,
+            addresses);
+    }
 
     private static string Slugify(string value) =>
         string.Join("-", value.Trim().ToLowerInvariant()
@@ -138,7 +150,6 @@ public class AdminSellersEndpoints : EndpointGroupBase
     {
         var query = context.SellerProfiles
             .AsNoTracking()
-            .Include(s => s.PickupAddresses)
             .AsQueryable();
 
         if (status.HasValue)
@@ -159,7 +170,6 @@ public class AdminSellersEndpoints : EndpointGroupBase
         CancellationToken ct)
     {
         var seller = await context.SellerProfiles
-            .Include(s => s.PickupAddresses)
             .FirstOrDefaultAsync(s => s.Id == id, ct);
 
         if (seller is null)
@@ -169,28 +179,20 @@ public class AdminSellersEndpoints : EndpointGroupBase
         if (action == "approve")
         {
             seller.KycStatus = KycStatus.Approved;
-            seller.IsSuspended = false;
-            seller.KycRejectionReason = null;
-            seller.IsVerifiedBadge = true;
+            seller.ApprovedAt = DateTimeOffset.UtcNow;
         }
         else if (action == "suspend")
         {
             seller.KycStatus = KycStatus.Suspended;
-            seller.IsSuspended = true;
-            seller.KycRejectionReason = request.Reason?.Trim();
         }
         else if (action == "reject")
         {
             seller.KycStatus = KycStatus.Rejected;
-            seller.KycRejectionReason = request.Reason?.Trim();
         }
         else
         {
             return TypedResults.BadRequest("Action must be 'approve', 'reject', or 'suspend'.");
         }
-
-        seller.ReviewedBy = currentUser.Id;
-        seller.ReviewedAt = DateTimeOffset.UtcNow;
 
         context.AuditLogs.Add(new AuditLog
         {

@@ -26,7 +26,7 @@ public class ProductsEndpoints : EndpointGroupBase
         string? dietaryTag,
         long? minPricePaise,
         long? maxPricePaise,
-        double? minRating,
+        decimal? minRating,
         bool? inStockOnly,
         string? sort,
         int? page,
@@ -34,14 +34,18 @@ public class ProductsEndpoints : EndpointGroupBase
         ISearchService searchService,
         CancellationToken ct)
     {
-        var req = new CatalogSearchRequest(
-            q, species, categoryId, categorySlug, brandId,
-            lifeStage, breedSize, dietaryTag,
+        PetSpecies? parsedSpecies = Enum.TryParse<PetSpecies>(species, true, out var sp) ? sp : null;
+        PetLifeStage? parsedLifeStage = Enum.TryParse<PetLifeStage>(lifeStage, true, out var ls) ? ls : null;
+        PetBreedSize? parsedBreedSize = Enum.TryParse<PetBreedSize>(breedSize, true, out var bs) ? bs : null;
+
+        var req = new CatalogSearchQuery(
+            q, parsedSpecies, categoryId, categorySlug, brandId,
+            parsedLifeStage, parsedBreedSize, dietaryTag,
             minPricePaise, maxPricePaise, minRating,
             inStockOnly ?? false, sort ?? "relevance",
             page ?? 1, pageSize ?? 20);
 
-        var result = await searchService.SearchProductsAsync(req, ct);
+        var result = await searchService.SearchAsync(req, ct);
         return TypedResults.Ok(result);
     }
 
@@ -57,7 +61,7 @@ public class ProductsEndpoints : EndpointGroupBase
             .Include(p => p.Brand)
             .Include(p => p.SellerProfile)
             .Include(p => p.Variants.Where(v => v.IsActive))
-            .Include(p => p.Media.Where(m => m.Status == MediaStatus.Ready).OrderBy(m => m.SortOrder))
+            .Include(p => p.Media.Where(m => m.ProcessingStatus == MediaProcessingStatus.Ready).OrderBy(m => m.SortOrder))
             .FirstOrDefaultAsync(p => p.Slug.ToLower() == normalized && p.Status == ProductStatus.Active, ct);
 
         if (product is null)
@@ -68,18 +72,18 @@ public class ProductsEndpoints : EndpointGroupBase
             product.Title,
             product.Slug,
             product.Description,
-            product.Species,
-            product.LifeStage,
-            product.BreedSize,
-            product.DietaryTags,
+            product.Species.ToString(),
+            product.LifeStage.ToString(),
+            product.BreedSize.ToString(),
+            product.DietaryTagsCsv,
             product.MinPricePaise,
-            product.AverageRating,
-            product.RatingCount,
+            (double)product.AverageRating,
+            product.ReviewCount,
             new ProductCategoryDto(product.Category.Id, product.Category.Name, product.Category.Slug, product.Category.ReturnWindowDays),
             product.Brand is null ? null : new BrandDto(product.Brand.Id, product.Brand.Name, product.Brand.Slug, product.Brand.LogoUrl, product.Brand.IsVerified),
-            new ProductSellerSummaryDto(product.SellerProfile.Id, product.SellerProfile.StoreName, product.SellerProfile.Slug, product.SellerProfile.IsVerifiedBadge, product.SellerProfile.AverageRating),
-            product.Variants.OrderBy(v => v.PricePaise).Select(v => new ProductVariantDto(v.Id, v.Sku, v.Title, v.PricePaise, v.MrpPaise, v.StockQuantity, v.WeightGrams, v.IsActive)).ToList(),
-            product.Media.OrderBy(m => m.SortOrder).Select(m => new ProductMediaDto(m.Id, m.Url, m.AltText, m.SortOrder)).ToList());
+            new ProductSellerSummaryDto(product.SellerProfile.Id, product.SellerProfile.StoreName, product.SellerProfile.Slug, product.SellerProfile.KycStatus == KycStatus.Approved, 0),
+            product.Variants.OrderBy(v => v.PricePaise).Select(v => new ProductVariantDto(v.Id, v.Sku, v.Label, v.PricePaise, v.MrpPaise, v.StockQuantity, v.WeightGrams, v.IsActive)).ToList(),
+            product.Media.OrderBy(m => m.SortOrder).Select(m => new ProductMediaDto(m.Id, m.FullUrl ?? m.CardUrl ?? m.OriginalUrl, m.ThumbUrl, m.CardUrl, m.FullUrl, m.VideoUrl, product.Title, m.SortOrder)).ToList());
 
         return TypedResults.Ok(dto);
     }
@@ -91,7 +95,7 @@ public record ProductSellerSummaryDto(int Id, string StoreName, string Slug, boo
 
 public record ProductVariantDto(int Id, string Sku, string Title, long PricePaise, long? MrpPaise, int StockQuantity, int? WeightGrams, bool IsActive);
 
-public record ProductMediaDto(int Id, string Url, string? AltText, int SortOrder);
+public record ProductMediaDto(int Id, string Url, string? ThumbUrl, string? CardUrl, string? FullUrl, string? VideoUrl, string? AltText, int SortOrder);
 
 public record ProductDetailDto(
     int Id,

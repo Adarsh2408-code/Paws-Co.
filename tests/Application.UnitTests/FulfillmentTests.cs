@@ -73,24 +73,25 @@ public class FulfillmentTests
         {
             BuyerUserId = "buyer-1",
             OrderNumber = "ORD-1",
+            IdempotencyKey = "idem-1",
             PaymentMethod = PaymentMethod.Prepaid,
-            TotalPaise = variant.PricePaise,
-            IsPaid = true
+            PaymentStatus = PaymentStatus.Captured,
+            TotalPaise = variant.PricePaise
         };
         var sub = new SubOrder
         {
-            OrderId = 0,
+            SubOrderNumber = "ORD-1-1",
             SellerProfileId = product.SellerProfileId,
             Status = SubOrderStatus.Shipped,
             SubtotalPaise = variant.PricePaise
         };
-        sub.Items.Add(new SubOrderItem
+        sub.Items.Add(new OrderItem
         {
-            SubOrderId = 0,
             ProductId = product.Id,
             ProductVariantId = variant.Id,
-            ProductTitle = product.Title,
-            VariantTitle = variant.Title,
+            ProductTitleSnapshot = product.Title,
+            VariantLabelSnapshot = variant.Label,
+            SkuSnapshot = variant.Sku,
             Quantity = 1,
             UnitPricePaise = variant.PricePaise,
             LineTotalPaise = variant.PricePaise
@@ -114,8 +115,8 @@ public class FulfillmentTests
         Assert.That(allowed.Result, Is.TypeOf<Created<ProductReviewDto>>());
 
         var updated = await db.Products.FirstAsync(p => p.Id == product.Id);
-        Assert.That(updated.AverageRating, Is.EqualTo(4.0));
-        Assert.That(updated.RatingCount, Is.EqualTo(1));
+        Assert.That(updated.AverageRating, Is.EqualTo(4.0m));
+        Assert.That(updated.ReviewCount, Is.EqualTo(1));
     }
 
     [Test]
@@ -128,22 +129,22 @@ public class FulfillmentTests
         var product = await db.Products.Include(p => p.Variants).Include(p => p.Category).FirstAsync();
         var variant = product.Variants.First();
 
-        var order = new Order { BuyerUserId = "buyer-2", OrderNumber = "ORD-2", TotalPaise = variant.PricePaise };
+        var order = new Order { BuyerUserId = "buyer-2", OrderNumber = "ORD-2", IdempotencyKey = "idem-2", TotalPaise = variant.PricePaise };
         var sub = new SubOrder
         {
-            OrderId = 0,
+            SubOrderNumber = "ORD-2-1",
             SellerProfileId = product.SellerProfileId,
             Status = SubOrderStatus.Delivered,
             SubtotalPaise = variant.PricePaise,
             DeliveredAt = DateTimeOffset.UtcNow.AddDays(-30) // well past ReturnWindowDays
         };
-        sub.Items.Add(new SubOrderItem
+        sub.Items.Add(new OrderItem
         {
-            SubOrderId = 0,
             ProductId = product.Id,
             ProductVariantId = variant.Id,
-            ProductTitle = product.Title,
-            VariantTitle = variant.Title,
+            ProductTitleSnapshot = product.Title,
+            VariantLabelSnapshot = variant.Label,
+            SkuSnapshot = variant.Sku,
             Quantity = 1,
             UnitPricePaise = variant.PricePaise,
             LineTotalPaise = variant.PricePaise
@@ -166,10 +167,10 @@ public class FulfillmentTests
         await MarketplaceDevSeeder.SeedAsync(db);
 
         var seller = await db.SellerProfiles.FirstAsync();
-        var order = new Order { BuyerUserId = "buyer-3", OrderNumber = "ORD-3", TotalPaise = 100000, IsPaid = true, PaymentRef = "pay_1" };
+        var order = new Order { BuyerUserId = "buyer-3", OrderNumber = "ORD-3", IdempotencyKey = "idem-3", TotalPaise = 100000, PaymentStatus = PaymentStatus.Captured };
         var sub = new SubOrder
         {
-            OrderId = 0,
+            SubOrderNumber = "ORD-3-1",
             SellerProfileId = seller.Id,
             Status = SubOrderStatus.Delivered,
             SubtotalPaise = 100000,
@@ -207,8 +208,8 @@ public class FulfillmentTests
             db, MockUser("admin-1"), CancellationToken.None);
 
         var entries = await db.LedgerEntries.ToListAsync();
-        var totalDebits = entries.Sum(e => e.DebitPaise);
-        var totalCredits = entries.Sum(e => e.CreditPaise);
+        var totalDebits = entries.Where(e => e.Direction == LedgerDirection.Debit).Sum(e => e.AmountPaise);
+        var totalCredits = entries.Where(e => e.Direction == LedgerDirection.Credit).Sum(e => e.AmountPaise);
         Assert.That(totalDebits, Is.EqualTo(totalCredits));
     }
 
