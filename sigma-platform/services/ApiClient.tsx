@@ -14,6 +14,17 @@ const ApiClient = axios.create({
 });
 
 let refreshInFlight: Promise<string | null> | null = null;
+let onUnauthorizedCallback: (() => void) | null = null;
+
+/** Registers a callback invoked when token refresh fails and stored credentials are cleared. */
+export function setOnUnauthorizedCallback(cb: (() => void) | null): void {
+  onUnauthorizedCallback = cb;
+}
+
+async function handleAuthFailure(): Promise<void> {
+  await AuthStorage.clear();
+  onUnauthorizedCallback?.();
+}
 
 /** Unwraps `ApiResponse<T>` success bodies so callers still see raw `T` in `response.data`. */
 function unwrapApiEnvelope<T = unknown>(data: T): T {
@@ -92,13 +103,13 @@ ApiClient.interceptors.response.use(
 
     if (status !== 401 || !original || original._retry) {
       if (status === 401) {
-        await AuthStorage.clear();
+        await handleAuthFailure();
       }
       return Promise.reject(error);
     }
 
     if (authPathSkipsRefresh(original.url)) {
-      await AuthStorage.clear();
+      await handleAuthFailure();
       return Promise.reject(error);
     }
 
@@ -112,7 +123,7 @@ ApiClient.interceptors.response.use(
 
     const newToken = await refreshInFlight;
     if (!newToken) {
-      await AuthStorage.clear();
+      await handleAuthFailure();
       return Promise.reject(error);
     }
 
