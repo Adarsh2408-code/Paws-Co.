@@ -1,21 +1,21 @@
 /**
- * Kestrel: HTTP :5000, HTTPS :5001.
- * Use the same host IP that Metro prints (e.g. `exp://10.245.94.253:8081` → `10.245.94.253` for the
- * API) when backend and `npx expo start` are on the same PC. A different `10.44.84.253` in ipconfig is
- * usually an old network — override if the API really runs on another machine:
- *   EXPO_PUBLIC_API_BASE_URL=https://10.44.84.253:5001/api/
- *
- * Follow: the app must call POST /api/Follows/{userId} with Authorization: Bearer <token>.
- * Opening the same URL in a browser issues GET (no token) and fails (405 / 401). "Referrer Policy" in
- * DevTools is normal; check the HTTP status for the real error.
+ * API base URL configured via environment variable.
+ * Create a `.env` file from `.env.example` and set `EXPO_PUBLIC_API_BASE_URL`.
+ * In non-development builds (`!__DEV__`), only HTTPS URLs are allowed.
  */
-const rawBase =
-  // process.env.EXPO_PUBLIC_API_BASE_URL?.trim() ||
-  // "http://10.214.92.253:5000/api/";
-  // process.env.EXPO_PUBLIC_API_BASE_URL?.trim() ||
-  // "https://localhost:5001/api/";
-  "http://10.214.92.253:5000/api/";
+const envBase = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
+const rawBase = envBase || (__DEV__ ? "http://localhost:5000/api/" : "");
 
-export const API_BASE_URL = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+if (!__DEV__ && (!rawBase || !rawBase.toLowerCase().startsWith("https://"))) {
+  throw new Error(
+    "EXPO_PUBLIC_API_BASE_URL must be configured with an HTTPS URL in production builds."
+  );
+}
+
+export const API_BASE_URL = rawBase
+  ? rawBase.endsWith("/")
+    ? rawBase
+    : `${rawBase}/`
+  : "";
 export const API_TIMEOUT = 10000;
 

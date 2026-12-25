@@ -4,7 +4,9 @@ using Panacee.Sigma.Infrastructure.Identity;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Panacee.Sigma.Infrastructure.Data;
@@ -28,13 +30,23 @@ public class ApplicationDbContextInitialiser
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly IHostEnvironment _environment;
+    private readonly IConfiguration _configuration;
 
-    public ApplicationDbContextInitialiser(ILogger<ApplicationDbContextInitialiser> logger, ApplicationDbContext context, UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager)
+    public ApplicationDbContextInitialiser(
+        ILogger<ApplicationDbContextInitialiser> logger,
+        ApplicationDbContext context,
+        UserManager<ApplicationUser> userManager,
+        RoleManager<IdentityRole> roleManager,
+        IHostEnvironment environment,
+        IConfiguration configuration)
     {
         _logger = logger;
         _context = context;
         _userManager = userManager;
         _roleManager = roleManager;
+        _environment = environment;
+        _configuration = configuration;
     }
 
     public async Task InitialiseAsync()
@@ -83,27 +95,33 @@ public class ApplicationDbContextInitialiser
             await _roleManager.CreateAsync(administratorRole);
         }
 
-        // Default users (avoid Users.All / Roles.All — they enumerate the table and fail badly on flaky connections)
-        var administrator = new ApplicationUser { UserName = "administrator@localhost", Email = "administrator@localhost" };
+        // Gate default admin seeding strictly to Development
+        if (!_environment.IsDevelopment())
+        {
+            _logger.LogInformation("Skipping default admin user seeding outside Development environment.");
+            return;
+        }
+
+        var adminEmail = _configuration["Seed:AdminEmail"];
+        if (string.IsNullOrWhiteSpace(adminEmail))
+        {
+            adminEmail = "administrator@localhost";
+        }
+
+        var adminPassword = _configuration["Seed:AdminPassword"];
+        if (string.IsNullOrWhiteSpace(adminPassword))
+        {
+            adminPassword = "Administrator1!";
+        }
+
+        var administrator = new ApplicationUser { UserName = adminEmail, Email = adminEmail };
 
         if (await _userManager.FindByEmailAsync(administrator.Email!) is null)
         {
-            await _userManager.CreateAsync(administrator, "Administrator1!");
+            await _userManager.CreateAsync(administrator, adminPassword);
             if (!string.IsNullOrWhiteSpace(administratorRole.Name))
             {
-                await _userManager.AddToRolesAsync(administrator, new [] { administratorRole.Name });
-            }
-        }
-
-        // Additional user
-        var suman = new ApplicationUser { UserName = "roysuman251120012@gmail.com", Email = "roysuman251120012@gmail.com" };
-
-        if (await _userManager.FindByEmailAsync(suman.Email!) is null)
-        {
-            await _userManager.CreateAsync(suman, "suman123!");
-            if (!string.IsNullOrWhiteSpace(administratorRole.Name))
-            {
-                await _userManager.AddToRolesAsync(suman, new[] { administratorRole.Name });
+                await _userManager.AddToRolesAsync(administrator, new[] { administratorRole.Name });
             }
         }
 

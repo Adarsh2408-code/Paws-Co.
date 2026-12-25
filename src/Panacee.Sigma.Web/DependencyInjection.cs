@@ -20,18 +20,32 @@ namespace Microsoft.Extensions.DependencyInjection
             {
                 options.AddPolicy(corsPolicyName, policy =>
                 {
-                    //if (builder.Environment.IsDevelopment())
-                    //{
-                    //    policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
-                    //}
-                    //else
-                    //{
-                    //    var origins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>();
-                    //    policy.WithOrigins(origins ?? Array.Empty<string>())
-                    //          .AllowAnyMethod()
-                    //          .AllowAnyHeader();
-                    //}
-                    policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+                    var allowedOrigins = builder.Configuration
+                        .GetSection("Cors:AllowedOrigins")
+                        .Get<string[]>() ?? Array.Empty<string>();
+
+                    if (!builder.Environment.IsDevelopment())
+                    {
+                        if (allowedOrigins.Length == 0 || allowedOrigins.Any(o => string.IsNullOrWhiteSpace(o) || o.Trim() == "*"))
+                        {
+                            throw new InvalidOperationException(
+                                "Cors:AllowedOrigins must contain explicit non-wildcard origins in non-Development environments.");
+                        }
+
+                        policy.WithOrigins(allowedOrigins)
+                              .AllowAnyMethod()
+                              .AllowAnyHeader();
+                    }
+                    else if (allowedOrigins.Length > 0 && !allowedOrigins.Any(o => o.Trim() == "*"))
+                    {
+                        policy.WithOrigins(allowedOrigins)
+                              .AllowAnyMethod()
+                              .AllowAnyHeader();
+                    }
+                    else
+                    {
+                        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+                    }
                 });
             });
 
