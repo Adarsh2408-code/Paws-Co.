@@ -40,7 +40,7 @@ public class SellerFulfillmentEndpoints : EndpointGroupBase
 
         var list = await query
             .OrderByDescending(s => s.Id)
-            .Select(s => new SubOrderDto(s.Id, s.OrderId, s.SellerProfileId, s.Status.ToString(), s.SubtotalPaise, s.Awb, s.CourierName, s.ShippedAt, s.DeliveredAt))
+            .Select(s => new SubOrderDto(s.Id, s.OrderId, s.SellerProfileId, s.Status.ToString(), s.SubtotalPaise, s.TrackingNumber, s.CourierName, s.ShippedAt, s.DeliveredAt))
             .ToListAsync(ct);
 
         return TypedResults.Ok(list);
@@ -118,7 +118,7 @@ public class SellerFulfillmentEndpoints : EndpointGroupBase
 
         var from = subOrder.Status;
         subOrder.Status = target;
-        if (awb is not null) subOrder.Awb = awb;
+        if (awb is not null) subOrder.TrackingNumber = awb;
         if (courier is not null) subOrder.CourierName = courier;
         if (target == SubOrderStatus.Shipped) subOrder.ShippedAt = DateTimeOffset.UtcNow;
 
@@ -127,7 +127,7 @@ public class SellerFulfillmentEndpoints : EndpointGroupBase
             SubOrderId = subOrder.Id,
             FromStatus = from,
             ToStatus = target,
-            ActorUserId = currentUser.Id,
+            ChangedByUserId = currentUser.Id,
             Note = note
         });
 
@@ -141,7 +141,7 @@ public class SellerFulfillmentEndpoints : EndpointGroupBase
 
         return TypedResults.Ok(new SubOrderDto(
             subOrder.Id, subOrder.OrderId, subOrder.SellerProfileId, subOrder.Status.ToString(),
-            subOrder.SubtotalPaise, subOrder.Awb, subOrder.CourierName, subOrder.ShippedAt, subOrder.DeliveredAt));
+            subOrder.SubtotalPaise, subOrder.TrackingNumber, subOrder.CourierName, subOrder.ShippedAt, subOrder.DeliveredAt));
     }
 }
 

@@ -28,7 +28,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     {
         builder
             .UseEnvironment("Testing")
-            .UseSetting("ConnectionStrings:Panacee.SigmaDb", _connectionString);
+            .UseSetting("ConnectionStrings:Panacee.SigmaDb", _connectionString)
+            .UseSetting("Cors:AllowedOrigins:0", "http://localhost:5173");
 
         builder.ConfigureTestServices(services =>
         {

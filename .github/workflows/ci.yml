@@ -24,7 +24,11 @@ jobs:
       - name: Build
         run: dotnet build Sigma.slnx --no-restore --configuration Release
       - name: Test
-        run: dotnet test Sigma.slnx --no-build --configuration Release --verbosity normal
+        run: |
+          dotnet test tests/Domain.UnitTests/Panacee.Sigma.Domain.UnitTests.csproj --no-build --configuration Release --verbosity normal
+          dotnet test tests/Application.UnitTests/Panacee.Sigma.Application.UnitTests.csproj --no-build --configuration Release --verbosity normal
+          dotnet test tests/Application.FunctionalTests/Panacee.Sigma.Application.FunctionalTests.csproj --no-build --configuration Release --verbosity normal
+          dotnet test tests/Infrastructure.IntegrationTests/Infrastructure.IntegrationTests.csproj --no-build --configuration Release --verbosity normal
 
   python-worker:
     name: Python Media Worker

@@ -40,6 +40,8 @@ public class OrdersCancelEndpoints : EndpointGroupBase
                 return TypedResults.Conflict($"SubOrder {sub.Id} in status {sub.Status} cannot be cancelled.");
         }
 
+        var isPaid = order.PaymentStatus is PaymentStatus.Captured or PaymentStatus.Authorized;
+
         foreach (var sub in order.SubOrders)
         {
             var from = sub.Status;
@@ -53,28 +55,31 @@ public class OrdersCancelEndpoints : EndpointGroupBase
                     variant.StockQuantity += item.Quantity;
             }
 
-            if (order.IsPaid)
+            if (isPaid && sub.SubtotalPaise > 0)
             {
                 sub.RefundedPaise += sub.SubtotalPaise;
+                var txGroupId = Guid.NewGuid();
                 context.LedgerEntries.Add(new LedgerEntry
                 {
-                    AccountCode = $"seller_payable:{sub.SellerProfileId}",
+                    TransactionGroupId = txGroupId,
                     EntryType = LedgerEntryType.RefundDebit,
-                    DebitPaise = sub.SubtotalPaise,
-                    CreditPaise = 0,
+                    AccountType = LedgerAccountType.SellerPayable,
+                    Direction = LedgerDirection.Debit,
+                    AmountPaise = sub.SubtotalPaise,
+                    OrderId = order.Id,
                     SubOrderId = sub.Id,
-                    SellerProfileId = sub.SellerProfileId,
-                    Note = "Prepaid order cancellation refund debit"
+                    Description = "Prepaid order cancellation refund debit"
                 });
                 context.LedgerEntries.Add(new LedgerEntry
                 {
-                    AccountCode = "buyer_refund_clearing",
-                    EntryType = LedgerEntryType.SaleCredit,
-                    DebitPaise = 0,
-                    CreditPaise = sub.SubtotalPaise,
+                    TransactionGroupId = txGroupId,
+                    EntryType = LedgerEntryType.Refund,
+                    AccountType = LedgerAccountType.Cash,
+                    Direction = LedgerDirection.Credit,
+                    AmountPaise = sub.SubtotalPaise,
+                    OrderId = order.Id,
                     SubOrderId = sub.Id,
-                    SellerProfileId = sub.SellerProfileId,
-                    Note = "Prepaid order cancellation refund clearing credit"
+                    Description = "Prepaid order cancellation refund clearing credit"
                 });
             }
 
@@ -83,7 +88,7 @@ public class OrdersCancelEndpoints : EndpointGroupBase
                 SubOrderId = sub.Id,
                 FromStatus = from,
                 ToStatus = SubOrderStatus.Cancelled,
-                ActorUserId = currentUser.Id,
+                ChangedByUserId = currentUser.Id,
                 Note = "Cancelled by buyer"
             });
             context.OutboxEvents.Add(new OutboxEvent
@@ -148,6 +153,7 @@ public class SubOrderReturnsEndpoints : EndpointGroupBase
             SubOrderId = sub.Id,
             BuyerUserId = currentUser.Id!,
             Reason = request.Reason.Trim(),
+            Description = request.Reason.Trim(),
             Status = ReturnRequestStatus.Requested,
             RefundAmountPaise = sub.SubtotalPaise
         };
@@ -158,7 +164,7 @@ public class SubOrderReturnsEndpoints : EndpointGroupBase
             SubOrderId = sub.Id,
             FromStatus = from,
             ToStatus = SubOrderStatus.ReturnRequested,
-            ActorUserId = currentUser.Id,
+            ChangedByUserId = currentUser.Id,
             Note = request.Reason.Trim()
         });
         context.OutboxEvents.Add(new OutboxEvent
@@ -195,6 +201,7 @@ public class AdminReturnsEndpoints : EndpointGroupBase
         var req = await context.ReturnRequests
             .Include(r => r.SubOrder)
                 .ThenInclude(s => s.Order)
+                    .ThenInclude(o => o.Payments)
             .FirstOrDefaultAsync(r => r.Id == id, ct);
 
         if (req is null)
@@ -205,46 +212,53 @@ public class AdminReturnsEndpoints : EndpointGroupBase
         {
             req.Status = ReturnRequestStatus.Rejected;
             req.SubOrder.Status = SubOrderStatus.Delivered;
-            req.AdminNote = request.Note;
-            req.ReviewedBy = currentUser.Id;
-            req.ReviewedAt = DateTimeOffset.UtcNow;
+            req.AdminNotes = request.Note;
+            req.ResolvedAt = DateTimeOffset.UtcNow;
         }
         else if (action == "approve")
         {
-            var refund = await paymentGateway.RefundAsync(req.SubOrder.Order.PaymentRef ?? "dev", req.RefundAmountPaise, req.Reason, ct);
+            var paymentRef = req.SubOrder.Order.Payments
+                .OrderByDescending(p => p.Id)
+                .Select(p => p.ExternalPaymentId ?? p.ExternalOrderId)
+                .FirstOrDefault() ?? "dev";
+
+            var refund = await paymentGateway.RefundAsync(paymentRef, req.RefundAmountPaise, req.Reason, ct);
             if (!refund.Succeeded)
                 return TypedResults.BadRequest($"Refund failed: {refund.Error}");
 
             req.Status = ReturnRequestStatus.Refunded;
             req.SubOrder.Status = SubOrderStatus.Refunded;
             req.SubOrder.RefundedPaise += req.RefundAmountPaise;
-            req.AdminNote = request.Note;
-            req.ReviewedBy = currentUser.Id;
-            req.ReviewedAt = DateTimeOffset.UtcNow;
+            req.AdminNotes = request.Note;
+            req.ResolvedAt = DateTimeOffset.UtcNow;
 
-            // Balanced reversing ledger entries
-            context.LedgerEntries.Add(new LedgerEntry
+            if (req.RefundAmountPaise > 0)
             {
-                AccountCode = $"seller_payable:{req.SubOrder.SellerProfileId}",
-                EntryType = LedgerEntryType.RefundDebit,
-                DebitPaise = req.RefundAmountPaise,
-                CreditPaise = 0,
-                SubOrderId = req.SubOrder.Id,
-                SellerProfileId = req.SubOrder.SellerProfileId,
-                Reference = refund.RefundRef,
-                Note = "Approved return refund debit"
-            });
-            context.LedgerEntries.Add(new LedgerEntry
-            {
-                AccountCode = "buyer_refund_clearing",
-                EntryType = LedgerEntryType.SaleCredit,
-                DebitPaise = 0,
-                CreditPaise = req.RefundAmountPaise,
-                SubOrderId = req.SubOrder.Id,
-                SellerProfileId = req.SubOrder.SellerProfileId,
-                Reference = refund.RefundRef,
-                Note = "Approved return refund clearing credit"
-            });
+                var txGroupId = Guid.NewGuid();
+                // Balanced reversing ledger entries
+                context.LedgerEntries.Add(new LedgerEntry
+                {
+                    TransactionGroupId = txGroupId,
+                    EntryType = LedgerEntryType.RefundDebit,
+                    AccountType = LedgerAccountType.SellerPayable,
+                    Direction = LedgerDirection.Debit,
+                    AmountPaise = req.RefundAmountPaise,
+                    OrderId = req.SubOrder.OrderId,
+                    SubOrderId = req.SubOrder.Id,
+                    Description = $"Approved return refund debit ({refund.RefundRef})"
+                });
+                context.LedgerEntries.Add(new LedgerEntry
+                {
+                    TransactionGroupId = txGroupId,
+                    EntryType = LedgerEntryType.Refund,
+                    AccountType = LedgerAccountType.Cash,
+                    Direction = LedgerDirection.Credit,
+                    AmountPaise = req.RefundAmountPaise,
+                    OrderId = req.SubOrder.OrderId,
+                    SubOrderId = req.SubOrder.Id,
+                    Description = $"Approved return refund clearing credit ({refund.RefundRef})"
+                });
+            }
         }
         else
         {

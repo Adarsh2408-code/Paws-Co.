@@ -60,7 +60,7 @@ public class ShippingWebhookEndpoints : EndpointGroupBase
         }
 
         var subOrder = await context.SubOrders
-            .FirstOrDefaultAsync(s => s.Awb == payload.Awb, ct);
+            .FirstOrDefaultAsync(s => s.TrackingNumber == payload.Awb, ct);
         if (subOrder is null)
             return TypedResults.NotFound();
 

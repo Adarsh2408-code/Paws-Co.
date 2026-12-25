@@ -57,7 +57,7 @@ public class ProductReviewsEndpoints : EndpointGroupBase
         if (existing)
             return TypedResults.Conflict("You have already reviewed this product.");
 
-        var deliveredSubOrderId = await context.SubOrderItems
+        var deliveredSubOrderId = await context.OrderItems
             .Where(i => i.ProductId == id &&
                         i.SubOrder.Order.BuyerUserId == currentUser.Id &&
                         i.SubOrder.Status == SubOrderStatus.Delivered)
@@ -74,21 +74,22 @@ public class ProductReviewsEndpoints : EndpointGroupBase
             SubOrderId = deliveredSubOrderId.Value,
             Rating = request.Rating,
             Title = request.Title?.Trim(),
-            Body = request.Body?.Trim()
+            Body = request.Body?.Trim() ?? string.Empty,
+            IsVerifiedPurchase = true
         };
 
         context.ProductReviews.Add(review);
         await context.SaveChangesAsync(ct);
 
-        // Recalculate AverageRating & RatingCount atomically
+        // Recalculate AverageRating & ReviewCount atomically
         var stats = await context.ProductReviews
             .Where(r => r.ProductId == id)
             .GroupBy(r => r.ProductId)
             .Select(g => new { Avg = g.Average(r => r.Rating), Count = g.Count() })
             .FirstAsync(ct);
 
-        product.AverageRating = Math.Round(stats.Avg, 2);
-        product.RatingCount = stats.Count;
+        product.AverageRating = Math.Round((decimal)stats.Avg, 2);
+        product.ReviewCount = stats.Count;
         await context.SaveChangesAsync(ct);
 
         var dto = new ProductReviewDto(review.Id, review.ProductId, review.Rating, review.Title, review.Body, review.Created);

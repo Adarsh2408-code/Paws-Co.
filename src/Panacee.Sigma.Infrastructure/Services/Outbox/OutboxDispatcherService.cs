@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Panacee.Sigma.Application.Common.Interfaces;
+using Panacee.Sigma.Domain.Enums;
 
 namespace Panacee.Sigma.Infrastructure.Services.Outbox;
 
@@ -49,7 +50,7 @@ public class OutboxDispatcherService : BackgroundService
     public static async Task<int> ProcessBatchAsync(IApplicationDbContext db, CancellationToken ct = default)
     {
         var pending = await db.OutboxEvents
-            .Where(e => !e.IsProcessed && e.RetryCount < MaxRetries)
+            .Where(e => e.Status == OutboxEventStatus.Pending && e.Attempts < MaxRetries)
             .OrderBy(e => e.Id)
             .Take(BatchSize)
             .ToListAsync(ct);
@@ -59,15 +60,16 @@ public class OutboxDispatcherService : BackgroundService
         {
             try
             {
-                evt.IsProcessed = true;
+                evt.Status = OutboxEventStatus.Processed;
                 evt.ProcessedAt = DateTimeOffset.UtcNow;
-                evt.LastError = null;
                 processed++;
             }
-            catch (Exception ex)
+            catch
             {
-                evt.RetryCount++;
-                evt.LastError = ex.Message;
+                evt.Attempts++;
+                evt.NextAttemptAt = DateTimeOffset.UtcNow.AddSeconds(Math.Pow(2, evt.Attempts) * 5);
+                if (evt.Attempts >= MaxRetries)
+                    evt.Status = OutboxEventStatus.Failed;
             }
         }
 
