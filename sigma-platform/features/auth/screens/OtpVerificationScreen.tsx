@@ -22,7 +22,6 @@ import {
   useRegisterMutation,
   useUpdateUserDetailsMeMutation,
   useSendOtpMutation,
-  useRegisterEjabberdMutation,
   useLoginMutation
 } from "../hooks/useAuthMutation";
 import { useAuth } from "../../../navigation/AuthContext";
@@ -107,7 +106,6 @@ export default function OtpVerificationScreen() {
   const loginMutation = useLoginMutation({ autoUpdate: false });
   const updateDetailsMutation = useUpdateUserDetailsMeMutation();
   const sendOtpMutation = useSendOtpMutation();
-  const registerEjabberdMutation = useRegisterEjabberdMutation();
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -268,23 +266,10 @@ export default function OtpVerificationScreen() {
         }
       }
       const user = await RestAuthService.getCurrentUser();
-
-      //5. Register on Ejabberd Server for Chat
-      try {
-        await registerEjabberdMutation.mutateAsync({
-          username: String(user.profileId),
-          password: String(user.profileId)
-        });
-      } catch {
-
-
-
-        const user = await RestAuthService.getCurrentUser();
-        const authUser = mapApiUserToAuth(user);
-        await AuthStorage.saveUser(user);
-        setAuthState(authUser, loginResult.accessToken);
-        void registerDeviceSessionAfterAuth();
-      }
+      const authUser = mapApiUserToAuth(user);
+      await AuthStorage.saveUser(user);
+      setAuthState(authUser, loginResult.accessToken);
+      void registerDeviceSessionAfterAuth();
 
       // Finalize auth state and continue into app
       try {
@@ -315,7 +300,7 @@ export default function OtpVerificationScreen() {
     registerMutation.isPending ||
     loginMutation.isPending ||
     updateDetailsMutation.isPending ||
-    registerEjabberdMutation.isPending;
+    isBusy;
 
   return (
     <SafeAreaView style={styles.safeArea}>

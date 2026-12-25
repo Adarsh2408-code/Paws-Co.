@@ -32,26 +32,6 @@ public class DeleteMyAccountCommandHandler : IRequestHandler<DeleteMyAccountComm
         if (!await _identityService.CheckPasswordAsync(userId, request.CurrentPassword))
             throw new ApiException("Invalid password.", "INVALID_PASSWORD", 400);
 
-        await _context.UserFollows
-            .Where(f => f.FollowerId == userId || f.FolloweeId == userId)
-            .ExecuteDeleteAsync(cancellationToken);
-
-        await _context.FollowRequests
-            .Where(r => r.RequesterId == userId || r.TargetUserId == userId)
-            .ExecuteDeleteAsync(cancellationToken);
-
-        await _context.SavedPostCollections
-            .Where(s => s.UserId == userId)
-            .ExecuteDeleteAsync(cancellationToken);
-
-        await _context.Comments
-            .Where(c => c.UserId == userId)
-            .ExecuteDeleteAsync(cancellationToken);
-
-        await _context.Posts
-            .Where(p => p.UserId == userId)
-            .ExecuteDeleteAsync(cancellationToken);
-
         await _context.CompanyMembers
             .Where(m => m.UserId == userId)
             .ExecuteDeleteAsync(cancellationToken);

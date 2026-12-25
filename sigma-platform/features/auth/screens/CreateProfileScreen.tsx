@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import ProfileStepOne from "../components/ProfileStepOne";
 import ProfileStepThree from "../components/ProfileStepThree";
 import { useProfileSetup } from "../hooks/useProfileSetup";
-import { useUpdateUserDetailsMeMutation, useRegisterEjabberdMutation, useSendOtpMutation } from "../hooks/useAuthMutation";
+import { useUpdateUserDetailsMeMutation, useSendOtpMutation } from "../hooks/useAuthMutation";
 import { useToast } from "../../shared/components";
 import { useAuth } from "../../../navigation/AuthContext";
 import RestAuthService from "../../../services/RestAuthService";
@@ -36,7 +36,6 @@ export default function CreateProfileScreen() {
   const updateDetailsMutation = useUpdateUserDetailsMeMutation();
   const sendOtpMutation = useSendOtpMutation();
   const [validationError, setValidationError] = useState<string | null>(null);
-  const registerEjabberdMutation = useRegisterEjabberdMutation();
   const [setupStep, setSetupStep] = useState<1 | 2>(1);
   const [interests, setInterests] = useState<string[]>([]);
 
@@ -128,11 +127,6 @@ export default function CreateProfileScreen() {
       await RestAuthService.putUserInterestsMe(interests);
 
       try {
-        const user = await RestAuthService.getCurrentUser();
-        await registerEjabberdMutation.mutateAsync({
-          username: String(user.profileId),
-          password: String(user.profileId),
-        });
         const fresh = await RestAuthService.getCurrentUser();
         const authUser = mapApiUserToAuth(fresh);
         await AuthStorage.saveUser(fresh);
@@ -153,7 +147,7 @@ export default function CreateProfileScreen() {
   };
 
   const busy =
-    updateDetailsMutation.isPending || sendOtpMutation.isPending || registerEjabberdMutation.isPending;
+    updateDetailsMutation.isPending || sendOtpMutation.isPending;
 
   return (
     <SafeAreaView style={styles.safeArea}>

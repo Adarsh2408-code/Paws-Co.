@@ -19,13 +19,3 @@ export const API_BASE_URL = rawBase
   : "";
 export const API_TIMEOUT = 10000;
 
-/** Public share URL for posts (align with API when local). */
-export const PUBLIC_POST_URL_BASE = API_BASE_URL;
-
-/**
- * XMPP / Ejabberd host for MUC addresses (`room@conference.<host>`).
- * Keep in sync with server `Ejabberd:Host` (not the API URL).
- */
-export const EJABBERD_XMPP_HOST =
-  process.env.EXPO_PUBLIC_EJABBERD_XMPP_HOST?.trim() || "localhost";
-

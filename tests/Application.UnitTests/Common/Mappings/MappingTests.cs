@@ -2,7 +2,6 @@ using System.Runtime.CompilerServices;
 using AutoMapper;
 using Panacee.Sigma.Application.Common.Interfaces;
 using Panacee.Sigma.Application.Common.Models;
-using Panacee.Sigma.Application.Posts.Queries.GetPosts;
 using Panacee.Sigma.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
@@ -32,24 +31,6 @@ public class MappingTests
     public void ShouldHaveValidConfiguration()
     {
         _configuration!.AssertConfigurationIsValid();
-    }
-
-    [Test]
-    [TestCase(typeof(Post), typeof(PostDto))]
-    public void ShouldSupportMappingFromSourceToDestination(Type source, Type destination)
-    {
-        var instance = GetInstanceOf(source);
-
-        _mapper!.Map(instance, source, destination);
-    }
-
-    private static object GetInstanceOf(Type type)
-    {
-        if (type.GetConstructor(Type.EmptyTypes) != null)
-            return Activator.CreateInstance(type)!;
-
-        // Type without parameterless constructor
-        return RuntimeHelpers.GetUninitializedObject(type);
     }
 
 

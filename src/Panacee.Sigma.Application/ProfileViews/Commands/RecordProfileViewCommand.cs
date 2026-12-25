@@ -1,5 +1,4 @@
 using Panacee.Sigma.Application.Common.Interfaces;
-using Panacee.Sigma.Application.Common.Social;
 using Panacee.Sigma.Domain.Entities;
 using MediatR;
 
@@ -26,9 +25,6 @@ public class RecordProfileViewCommandHandler : IRequestHandler<RecordProfileView
 
         var profileId = request.ProfileUserId.Trim();
         if (me == profileId)
-            return;
-
-        if (await SocialGraph.IsEitherBlockedAsync(_context, me, profileId, cancellationToken))
             return;
 
         _context.ProfileViews.Add(new ProfileView

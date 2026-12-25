@@ -53,33 +53,6 @@ public class GetProfileInsightsQueryHandler : IRequestHandler<GetProfileInsights
             .Distinct()
             .CountAsync(cancellationToken);
 
-        var connCount = await _context.ConnectionRequests
-            .AsNoTracking()
-            .CountAsync(r =>
-                r.Status == ConnectionRequestStatus.Accepted &&
-                (r.RequesterId == me || r.TargetUserId == me), cancellationToken);
-
-        var pendingIn = await _context.ConnectionRequests
-            .AsNoTracking()
-            .CountAsync(r =>
-                r.Status == ConnectionRequestStatus.Pending &&
-                r.TargetUserId == me, cancellationToken);
-
-        var newConn30 = await _context.ConnectionRequests
-            .AsNoTracking()
-            .CountAsync(r =>
-                r.Status == ConnectionRequestStatus.Accepted &&
-                (r.RespondedUtc ?? r.CreatedUtc) >= d30 &&
-                (r.RequesterId == me || r.TargetUserId == me), cancellationToken);
-
-        var followers = await _context.UserFollows
-            .AsNoTracking()
-            .CountAsync(f => f.FolloweeId == me, cancellationToken);
-
-        var following = await _context.UserFollows
-            .AsNoTracking()
-            .CountAsync(f => f.FollowerId == me, cancellationToken);
-
-        return new ProfileInsightsDto(views7, views30, unique7, connCount, newConn30, pendingIn, followers, following);
+        return new ProfileInsightsDto(views7, views30, unique7, 0, 0, 0, 0, 0);
     }
 }
