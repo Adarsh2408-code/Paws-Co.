@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Panacee.Sigma.Application.Common.Interfaces;
 using Panacee.Sigma.Domain.Entities;
 using Panacee.Sigma.Domain.Enums;
+using Panacee.Sigma.Infrastructure.Data;
 
 namespace Panacee.Sigma.Web.Endpoints;
 

@@ -11,7 +11,7 @@ public class SellerProfile : BaseAuditableEntity
     public string? Gstin { get; set; }
     public string Pan { get; set; } = string.Empty;
     public string PickupAddressJson { get; set; } = "{}";
-    public KycStatus KycStatus { get; set; } = KycStatus.Pending;
+    public KycStatus KycStatus { get; set; } = KycStatus.Draft;
     public int CommissionRateBps { get; set; } = 1000;
     public DateTimeOffset? ApprovedAt { get; set; }
 

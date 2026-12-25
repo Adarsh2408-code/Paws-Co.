@@ -1,12 +1,5 @@
 namespace Panacee.Sigma.Domain.Enums;
 
-public enum KycStatus
-{
-    Pending = 0,
-    Approved = 1,
-    Suspended = 2
-}
-
 public enum PetSpecies
 {
     Dog = 0,
