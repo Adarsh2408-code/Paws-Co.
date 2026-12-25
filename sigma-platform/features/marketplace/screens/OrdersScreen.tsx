@@ -1,6 +1,7 @@
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useTranslation } from "react-i18next";
 import { Badge, Button, Card, EmptyState, ErrorBanner, Skeleton } from "../../../components/ui";
 import { useAuth } from "../../../navigation/AuthContext";
 import type { RootCommerceStackParamList } from "../../../navigation/commerceTypes";
@@ -10,6 +11,7 @@ import { colors, formatPaise, spacing, typography } from "../../../theme/tokens"
 type NavProp = NativeStackNavigationProp<RootCommerceStackParamList>;
 
 export function OrdersScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<NavProp>();
   const { isAuthenticated } = useAuth();
   const ordersQuery = useMyOrdersQuery(isAuthenticated, 1, 30);
@@ -62,9 +64,9 @@ export function OrdersScreen() {
       )}
       ListEmptyComponent={
         <EmptyState
-          title="No orders yet"
-          description="Your completed orders and shipment tracking will appear here."
-          actionLabel="Explore Catalog"
+          title={t("orders.emptyTitle")}
+          description={t("orders.emptyDesc")}
+          actionLabel={t("cart.browseCatalog")}
           onAction={() => navigation.navigate("SearchResults", {})}
         />
       }

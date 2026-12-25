@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useTranslation } from "react-i18next";
 import { Badge, Button, Card, EmptyState, ErrorBanner, Skeleton, TextInput } from "../../../components/ui";
 import { useAuth } from "../../../navigation/AuthContext";
 import type { RootCommerceStackParamList } from "../../../navigation/commerceTypes";
@@ -19,6 +20,7 @@ import { getApiErrorMessage } from "../../../types/marketplace";
 type NavProp = NativeStackNavigationProp<RootCommerceStackParamList>;
 
 export function CartScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<NavProp>();
   const { isAuthenticated } = useAuth();
 
@@ -70,8 +72,8 @@ export function CartScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.headerRow}>
           <View>
-            <Text style={styles.eyebrow}>Paws-Co. Bag</Text>
-            <Text style={styles.title}>Cart</Text>
+            <Text style={styles.eyebrow}>{t("cart.eyebrow")}</Text>
+            <Text style={styles.title}>{t("cart.title")}</Text>
           </View>
           <Badge label={`${count} item${count === 1 ? "" : "s"}`} tone={count > 0 ? "accent" : "neutral"} />
         </View>
@@ -83,14 +85,14 @@ export function CartScreen() {
           </View>
         ) : isAuthenticated && serverCart.isError ? (
           <ErrorBanner
-            message="Could not load your cart."
+            message={t("errors.loadCart")}
             onRetry={() => void serverCart.refetch()}
           />
         ) : count === 0 ? (
           <EmptyState
-            title="Your cart is empty"
-            description="Browse pet-care essentials. Guest items stay saved locally and merge on sign in."
-            actionLabel="Browse Catalog"
+            title={t("cart.emptyTitle")}
+            description={t("cart.emptyDesc")}
+            actionLabel={t("cart.browseCatalog")}
             onAction={() => navigation.navigate("SearchResults", {})}
           />
         ) : isAuthenticated && serverCart.data ? (

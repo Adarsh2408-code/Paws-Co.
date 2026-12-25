@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useTranslation } from "react-i18next";
 import {
   Badge,
   Button,
@@ -31,6 +32,7 @@ import {
 type NavProp = NativeStackNavigationProp<RootCommerceStackParamList>;
 
 export function CategoriesScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<NavProp>();
   const [selectedSpecies, setSelectedSpecies] = useState<PetSpecies>("Dog");
   const [keyword, setKeyword] = useState("");
@@ -62,11 +64,11 @@ export function CategoriesScreen() {
             containerStyle={styles.searchWrap}
             value={keyword}
             onChangeText={setKeyword}
-            placeholder={`Search ${SPECIES_DISPLAY_LABELS[selectedSpecies]} essentials...`}
+            placeholder={t("categories.searchPlaceholder", { species: SPECIES_DISPLAY_LABELS[selectedSpecies] })}
             returnKeyType="search"
             onSubmitEditing={handleKeywordSearch}
           />
-          <Button label="Go" onPress={handleKeywordSearch} />
+          <Button label={t("categories.go")} onPress={handleKeywordSearch} />
         </View>
 
         <ScrollView

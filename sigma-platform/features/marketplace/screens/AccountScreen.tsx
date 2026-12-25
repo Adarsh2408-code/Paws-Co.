@@ -1,7 +1,10 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Badge, Button, Card } from "../../../components/ui";
+import { useTranslation } from "react-i18next";
+import { Badge, Button, Card, Chip } from "../../../components/ui";
+import { setAppLanguage, type SupportedLanguage } from "../../../i18n";
 import { useAuth } from "../../../navigation/AuthContext";
 import type { RootCommerceStackParamList } from "../../../navigation/commerceTypes";
 import { useAddressesQuery } from "../../../services/addressApi";
@@ -14,8 +17,24 @@ import { getAuthRoles } from "../../../utils/authRoles";
 type NavProp = NativeStackNavigationProp<RootCommerceStackParamList>;
 
 export function AccountScreen() {
+  const { t, i18n } = useTranslation();
   const navigation = useNavigation<NavProp>();
   const { isAuthenticated, user, token, roles, signOut } = useAuth();
+  const [updatingLang, setUpdatingLang] = useState(false);
+
+  const currentLang: SupportedLanguage = i18n.language?.startsWith("hi") ? "hi" : "en";
+
+  const handleLanguageChange = async (lang: SupportedLanguage) => {
+    if (lang === currentLang || updatingLang) return;
+    setUpdatingLang(true);
+    try {
+      await setAppLanguage(lang, { syncProfile: isAuthenticated });
+    } catch {
+      Alert.alert(t("errors.generic"), t("account.languageDesc"));
+    } finally {
+      setUpdatingLang(false);
+    }
+  };
 
   const combinedRoles = [
     ...roles.map((r) => r.trim().toLowerCase()),
@@ -28,17 +47,37 @@ export function AccountScreen() {
   const wishlistQuery = useWishlistQuery(isAuthenticated);
   const petsQuery = useMyPetsQuery(isAuthenticated);
 
+  const languageCard = (
+    <Card style={styles.card}>
+      <Text style={styles.sectionTitle}>{t("account.language")}</Text>
+      <Text style={styles.muted}>{t("account.languageDesc")}</Text>
+      <View style={styles.langRow}>
+        <Chip
+          label="English"
+          selected={currentLang === "en"}
+          onPress={() => void handleLanguageChange("en")}
+          style={styles.langChip}
+        />
+        <Chip
+          label="हिन्दी (Hindi)"
+          selected={currentLang === "hi"}
+          onPress={() => void handleLanguageChange("hi")}
+          style={styles.langChip}
+        />
+      </View>
+    </Card>
+  );
+
   if (!isAuthenticated) {
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <Card style={styles.card}>
-          <Text style={styles.eyebrow}>Paws-Co. Account</Text>
-          <Text style={styles.title}>Sign in to manage orders & pets</Text>
-          <Text style={styles.muted}>
-            Track orders, save delivery addresses, build pet profiles for personalized shelves, and keep your wishlist synced.
-          </Text>
-          <Button label="Sign In / Create Account" onPress={() => navigation.navigate("Auth")} fullWidth />
+          <Text style={styles.eyebrow}>{t("account.eyebrow")}</Text>
+          <Text style={styles.title}>{t("account.guestTitle")}</Text>
+          <Text style={styles.muted}>{t("account.guestDesc")}</Text>
+          <Button label={t("account.signInCta")} onPress={() => navigation.navigate("Auth")} fullWidth />
         </Card>
+        {languageCard}
       </ScrollView>
     );
   }
@@ -48,7 +87,7 @@ export function AccountScreen() {
       <Card style={styles.card}>
         <View style={styles.headerRow}>
           <View>
-            <Text style={styles.eyebrow}>Signed In</Text>
+            <Text style={styles.eyebrow}>{t("account.signedIn")}</Text>
             <Text style={styles.title}>{user?.fullName || user?.userName || "Pet Parent"}</Text>
             {user?.email ? <Text style={styles.muted}>{user.email}</Text> : null}
           </View>
@@ -57,48 +96,46 @@ export function AccountScreen() {
       </Card>
 
       <Card style={styles.card}>
-        <Text style={styles.sectionTitle}>Your Account</Text>
+        <Text style={styles.sectionTitle}>{t("account.yourAccount")}</Text>
 
         <Pressable style={styles.menuRow} onPress={() => navigation.navigate("Orders")}>
-          <Text style={styles.rowLabel}>Orders</Text>
+          <Text style={styles.rowLabel}>{t("account.orders")}</Text>
           <Badge label={`${ordersQuery.data?.totalCount ?? 0}`} tone="neutral" />
         </Pressable>
         <Pressable style={styles.menuRow} onPress={() => navigation.navigate("Addresses")}>
-          <Text style={styles.rowLabel}>Addresses</Text>
+          <Text style={styles.rowLabel}>{t("account.addresses")}</Text>
           <Badge label={`${addressesQuery.data?.length ?? 0}`} tone="neutral" />
         </Pressable>
         <Pressable style={styles.menuRow} onPress={() => navigation.navigate("Wishlist")}>
-          <Text style={styles.rowLabel}>Wishlist</Text>
+          <Text style={styles.rowLabel}>{t("account.wishlist")}</Text>
           <Badge label={`${wishlistQuery.data?.length ?? 0}`} tone="neutral" />
         </Pressable>
         <Pressable style={[styles.menuRow, styles.menuRowLast]} onPress={() => navigation.navigate("PetProfiles")}>
-          <Text style={styles.rowLabel}>My Pets</Text>
+          <Text style={styles.rowLabel}>{t("account.myPets")}</Text>
           <Badge label={`${petsQuery.data?.length ?? 0}`} tone="accent" />
         </Pressable>
       </Card>
 
+      {languageCard}
+
       <Card style={styles.card}>
-        <Text style={styles.eyebrow}>Marketplace</Text>
+        <Text style={styles.eyebrow}>{t("account.marketplace")}</Text>
         {isSeller ? (
           <>
-            <Text style={styles.sectionTitle}>Seller Dashboard</Text>
-            <Text style={styles.muted}>
-              Manage sub-orders, AWB shipments, KYC status, and quick stock/price updates.
-            </Text>
+            <Text style={styles.sectionTitle}>{t("account.sellerDashboard")}</Text>
+            <Text style={styles.muted}>{t("account.sellerDesc")}</Text>
             <Button
-              label="Open Seller Dashboard"
+              label={t("account.openSellerDashboard")}
               onPress={() => navigation.navigate("SellerDashboard")}
               fullWidth
             />
           </>
         ) : (
           <>
-            <Text style={styles.sectionTitle}>Become a Seller</Text>
-            <Text style={styles.muted}>
-              Submit your PAN and pickup address KYC (GSTIN optional) to sell on Paws-Co.
-            </Text>
+            <Text style={styles.sectionTitle}>{t("account.becomeSeller")}</Text>
+            <Text style={styles.muted}>{t("account.becomeSellerDesc")}</Text>
             <Button
-              label="Apply for Seller KYC"
+              label={t("account.applySellerKyc")}
               variant="accent"
               onPress={() => navigation.navigate("SellerKyc")}
               fullWidth
@@ -107,7 +144,7 @@ export function AccountScreen() {
         )}
       </Card>
 
-      <Button label="Sign Out" variant="secondary" onPress={() => void signOut()} fullWidth />
+      <Button label={t("account.signOut")} variant="secondary" onPress={() => void signOut()} fullWidth />
     </ScrollView>
   );
 }
@@ -121,6 +158,8 @@ const styles = StyleSheet.create({
   title: { ...typography.title },
   sectionTitle: { ...typography.heading },
   muted: { ...typography.caption },
+  langRow: { flexDirection: "row", gap: spacing.sm },
+  langChip: { flex: 1 },
   menuRow: {
     minHeight: touchTarget.minHeight,
     flexDirection: "row",

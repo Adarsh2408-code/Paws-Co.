@@ -1,4 +1,5 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { useTranslation } from "react-i18next";
 import { AccountScreen } from "../features/marketplace/screens/AccountScreen";
 import { CartScreen } from "../features/marketplace/screens/CartScreen";
 import { CategoriesScreen } from "../features/marketplace/screens/CategoriesScreen";
@@ -13,6 +14,7 @@ export type MainTabParamList = CommerceTabParamList;
 const Tab = createBottomTabNavigator<CommerceTabParamList>();
 
 export default function MainTabs() {
+  const { t } = useTranslation();
   const { isAuthenticated } = useAuth();
   const cartCount = useCartItemCount(isAuthenticated);
 
@@ -45,16 +47,30 @@ export default function MainTabs() {
         },
       }}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
-      <Tab.Screen name="Categories" component={CategoriesScreen} />
+      <Tab.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{ headerShown: false, tabBarLabel: t("tabs.home") }}
+      />
+      <Tab.Screen
+        name="Categories"
+        component={CategoriesScreen}
+        options={{ title: t("tabs.categories"), tabBarLabel: t("tabs.categories") }}
+      />
       <Tab.Screen
         name="Cart"
         component={CartScreen}
         options={{
+          title: t("tabs.cart"),
+          tabBarLabel: t("tabs.cart"),
           tabBarBadge: cartCount > 0 ? cartCount : undefined,
         }}
       />
-      <Tab.Screen name="Account" component={AccountScreen} />
+      <Tab.Screen
+        name="Account"
+        component={AccountScreen}
+        options={{ title: t("tabs.account"), tabBarLabel: t("tabs.account") }}
+      />
     </Tab.Navigator>
   );
 }

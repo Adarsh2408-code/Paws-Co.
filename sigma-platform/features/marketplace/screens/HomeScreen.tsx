@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useTranslation } from "react-i18next";
 import {
   Badge,
   Button,
@@ -115,6 +116,7 @@ function ProductShelf({
 }
 
 export function HomeScreen() {
+  const { t } = useTranslation();
   const navigation = useNavigation<NavProp>();
   const { isAuthenticated } = useAuth();
 
@@ -196,9 +198,9 @@ export function HomeScreen() {
 
   const pincodeSummary = pincodeQuery.data
     ? pincodeQuery.data.isServiceable
-      ? `Delivering to ${checkedPincode} · ${pincodeQuery.data.estimatedDeliveryDays}d`
-      : `${checkedPincode} unavailable`
-    : "Check delivery pincode";
+      ? t("home.deliveringTo", { pincode: checkedPincode, days: pincodeQuery.data.estimatedDeliveryDays })
+      : t("home.pincodeUnavailable", { pincode: checkedPincode })
+    : t("home.checkPincode");
 
   return (
     <View style={styles.screen}>
@@ -216,12 +218,12 @@ export function HomeScreen() {
         <View style={styles.topBand}>
           <View style={styles.brandRow}>
             <View>
-              <Text style={styles.eyebrow}>Paws-Co. Marketplace</Text>
-              <Text style={styles.brandTitle}>Thoughtful Pet Care</Text>
+              <Text style={styles.eyebrow}>{t("home.eyebrow")}</Text>
+              <Text style={styles.brandTitle}>{t("home.title")}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Check delivery pincode"
+              accessibilityLabel={t("home.checkPincode")}
               onPress={() => setPincodeModalOpen(true)}
               style={styles.pincodeChip}
             >
@@ -236,11 +238,11 @@ export function HomeScreen() {
               containerStyle={styles.searchInputWrap}
               value={searchText}
               onChangeText={setSearchText}
-              placeholder="Search food, treats, toys, grooming..."
+              placeholder={t("home.searchPlaceholder")}
               returnKeyType="search"
               onSubmitEditing={handleSearchSubmit}
             />
-            <Button label="Search" onPress={handleSearchSubmit} size="md" />
+            <Button label={t("common.search")} onPress={handleSearchSubmit} size="md" />
           </View>
         </View>
 
@@ -298,8 +300,8 @@ export function HomeScreen() {
         ) : null}
 
         <ProductShelf
-          eyebrow="Curated Pick"
-          title="Top Rated"
+          eyebrow={t("home.curatedPick")}
+          title={t("home.topRated")}
           items={topRatedQuery.data?.items ?? []}
           loading={topRatedQuery.isLoading}
           error={topRatedQuery.isError}
@@ -311,8 +313,8 @@ export function HomeScreen() {
         />
 
         <ProductShelf
-          eyebrow="Just In"
-          title="New Arrivals"
+          eyebrow={t("home.justIn")}
+          title={t("home.newArrivals")}
           items={newArrivalsQuery.data?.items ?? []}
           loading={newArrivalsQuery.isLoading}
           error={newArrivalsQuery.isError}
@@ -324,8 +326,8 @@ export function HomeScreen() {
         />
 
         <ProductShelf
-          eyebrow="In Stock Now"
-          title="Featured Essentials"
+          eyebrow={t("home.inStockNow")}
+          title={t("home.featuredEssentials")}
           items={featuredQuery.data?.items ?? []}
           loading={featuredQuery.isLoading}
           error={featuredQuery.isError}
