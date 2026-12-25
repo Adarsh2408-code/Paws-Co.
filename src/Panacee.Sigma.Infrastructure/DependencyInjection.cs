@@ -97,6 +97,7 @@ public static class DependencyInjection
         builder.Services.AddTransient<IIdentityService, IdentityService>();
         builder.Services.AddTransient<Panacee.Sigma.Application.Common.Interfaces.IEmailSender, Panacee.Sigma.Infrastructure.Services.Email.EmailService>();
         builder.Services.AddTransient<Panacee.Sigma.Application.Common.Interfaces.IFeatureFlagService, Panacee.Sigma.Infrastructure.Services.FeatureFlags.FeatureFlagService>();
+        builder.Services.AddScoped<ISearchService, Panacee.Sigma.Infrastructure.Services.Search.EfCatalogSearchService>();
 
         builder.Services.AddSingleton<IAmazonS3>(_ =>
         {

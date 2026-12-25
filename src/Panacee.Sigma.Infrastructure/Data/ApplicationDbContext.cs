@@ -32,6 +32,34 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
 
     public DbSet<UserSession> UserSessions => Set<UserSession>();
 
+    public DbSet<Sector> Sectors => Set<Sector>();
+
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<Brand> Brands => Set<Brand>();
+
+    public DbSet<SellerProfile> SellerProfiles => Set<SellerProfile>();
+
+    public DbSet<SellerPickupAddress> SellerPickupAddresses => Set<SellerPickupAddress>();
+
+    public DbSet<SellerKycDocument> SellerKycDocuments => Set<SellerKycDocument>();
+
+    public DbSet<SellerStatusHistory> SellerStatusHistories => Set<SellerStatusHistory>();
+
+    public DbSet<Product> Products => Set<Product>();
+
+    public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
+
+    public DbSet<ProductMedia> ProductMedia => Set<ProductMedia>();
+
+    public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
+
+    public DbSet<PetProfile> PetProfiles => Set<PetProfile>();
+
+    public DbSet<UserAddress> UserAddresses => Set<UserAddress>();
+
+    public DbSet<Coupon> Coupons => Set<Coupon>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
