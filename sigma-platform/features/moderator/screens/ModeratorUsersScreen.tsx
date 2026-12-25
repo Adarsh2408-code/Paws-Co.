@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useUserSearch } from "../../feed/hooks/useUserSearch";
+type ModeratorUserRow = { id: string; userName: string; fullName: string };
 
 export default function ModeratorUsersScreen() {
-  const { users } = useUserSearch();
+  const users: ModeratorUserRow[] = [];
   const [query, setQuery] = useState("");
 
   const list = useMemo(() => {

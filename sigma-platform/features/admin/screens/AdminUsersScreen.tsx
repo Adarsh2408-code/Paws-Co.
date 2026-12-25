@@ -3,12 +3,13 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useUserSearch } from "../../feed/hooks/useUserSearch";
 import type { AdminStackParamList } from "../../../navigation/types";
+
+type AdminUserRow = { id: string; userName: string; fullName: string };
 
 export default function AdminUsersScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
-  const { users } = useUserSearch();
+  const users: AdminUserRow[] = [];
   const [query, setQuery] = useState("");
   const filteredUsers = useMemo(() => {
     const q = query.trim().toLowerCase();

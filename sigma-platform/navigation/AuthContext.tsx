@@ -4,7 +4,6 @@ import type { AuthUser } from "../features/auth/types/auth.types";
 import RestAuthService from "../services/RestAuthService";
 import { isAdminUser, isModeratorUser } from "../utils/authRoles";
 import { hasTier, resolveUserTier, type AccountTier } from "../utils/accountTier";
-import { useGroupMembershipSync } from "../features/feed/hooks/useGroupMembershipSync";
 
 type AuthContextValue = {
   isAuthenticated: boolean;
@@ -34,8 +33,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isRolesLoading, setIsRolesLoading] = useState(false);
   const [previewTier, setPreviewTier] = useState<AccountTier | null>(null);
-
-  useGroupMembershipSync(user, token);
 
   useEffect(() => {
     // Check for biological token on mount

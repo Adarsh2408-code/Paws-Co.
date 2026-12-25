@@ -1,6 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import type { ContentType, EngagementComment, EngagementRecord } from "./types/engagement.types";
-import { updatePostLikeCount } from "../feed/services/feedService";
 
 type EngagementContextValue = {
   getRecord: (contentType: ContentType, contentId: string) => EngagementRecord;
@@ -74,13 +73,6 @@ export function EngagementProvider({ children }: { children: ReactNode }) {
         },
       };
     });
-
-    // Fire and forget (Backend Sync)
-    if (contentType === "post" || contentType === "reel") {
-      void updatePostLikeCount(contentId, nextLiked).catch((err: any) => {
-        console.error("Failed to sync like count with backend:", err);
-      });
-    }
   };
 
   const addComment = (contentType: ContentType, contentId: string, text: string) => {

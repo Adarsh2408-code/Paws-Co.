@@ -2,7 +2,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import type { ProfileSummary } from "../types/profile.types";
 import DiamondAvatar from "../../shared/components/DiamondAvatar";
 
-import type { FollowUiState } from "../../social/services/socialApi";
+type FollowUiState = "none" | "following" | "requested" | "pendingOutgoing" | "pendingIncoming";
 
 type Props = {
   profile: ProfileSummary;
