@@ -113,18 +113,35 @@ public static class DependencyInjection
 
         builder.Services.AddSingleton<IAmazonS3>(_ =>
         {
-            var regionName = builder.Configuration["AwsS3:Region"] ?? "eu-north-1";
-            var region = RegionEndpoint.GetBySystemName(regionName);
+            var regionName = builder.Configuration["AwsS3:Region"];
+            var serviceUrl = builder.Configuration["AwsS3:ServiceURL"];
+            var forcePathStyle = bool.TryParse(builder.Configuration["AwsS3:ForcePathStyle"], out var fps) && fps;
             var accessKey = builder.Configuration["AwsS3:AccessKey"];
             var secretKey = builder.Configuration["AwsS3:SecretKey"];
+
+            var s3Config = new AmazonS3Config
+            {
+                ForcePathStyle = forcePathStyle
+            };
+
+            if (!string.IsNullOrWhiteSpace(serviceUrl))
+            {
+                s3Config.ServiceURL = serviceUrl;
+                s3Config.AuthenticationRegion = string.IsNullOrWhiteSpace(regionName) ? "auto" : regionName;
+            }
+            else
+            {
+                s3Config.RegionEndpoint = RegionEndpoint.GetBySystemName(
+                    string.IsNullOrWhiteSpace(regionName) ? "eu-north-1" : regionName);
+            }
 
             if (!string.IsNullOrWhiteSpace(accessKey) && !string.IsNullOrWhiteSpace(secretKey))
             {
                 var credentials = new BasicAWSCredentials(accessKey, secretKey);
-                return new AmazonS3Client(credentials, region);
+                return new AmazonS3Client(credentials, s3Config);
             }
 
-            return new AmazonS3Client(region);
+            return new AmazonS3Client(s3Config);
         });
         builder.Services.AddTransient<IAwsMediaService, Panacee.Sigma.Infrastructure.Services.Media.AwsS3MediaService>();
 

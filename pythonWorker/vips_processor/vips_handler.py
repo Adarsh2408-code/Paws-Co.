@@ -1,107 +1,81 @@
-import pyvips
+import logging
 import os
-from awsprovider import aws_provider
+
+import pyvips
+
+logger = logging.getLogger(__name__)
+
+# Decompression-bomb guards
+MAX_IMAGE_DIMENSION = int(os.getenv("MAX_IMAGE_DIMENSION", "10000"))
+MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", "50000000"))  # 50 MP
+
+# Square 1:1 WebP output presets
+IMAGE_PRESETS: dict[str, int] = {
+    "thumb": 300,
+    "card": 600,
+    "full": 1200,
+}
+
+DEFAULT_WEBP_QUALITY = int(os.getenv("WEBP_QUALITY", "82"))
 
 
-def imgeCompression(
-    path: str, originalName: str, compress: int, s3_key: str = None
-) -> tuple:
-    """
-    Compress image using pyvips.
-
-    Args:
-        path (str): Input image path
-        compress (int): Compression quality (1-100)
-
-    Returns:
-        str: Output file path
-    """
-    try:
-        # check if file exitst
-        if not os.path.isfile(path):
-            raise FileNotFoundError(f"File not found: {path}")
-
-        image = pyvips.Image.new_from_file(path)
-        output_path = f"{os.path.splitext(path)[0]}_compressed.jpg"
-
-        image.write_to_file(
-            output_path,
-            Q=compress,  # JPEG quality
-            optimize_coding=True,
-            strip=True,
+def validate_image_dimensions(
+    width: int,
+    height: int,
+    max_dimension: int = MAX_IMAGE_DIMENSION,
+    max_pixels: int = MAX_IMAGE_PIXELS,
+) -> None:
+    """Guard against malformed or decompression-bomb images."""
+    if width <= 0 or height <= 0:
+        raise ValueError(f"Invalid image dimensions: {width}x{height}")
+    if width > max_dimension or height > max_dimension:
+        raise ValueError(
+            f"Image dimension {width}x{height} exceeds maximum allowed dimension of {max_dimension}px."
+        )
+    if width * height > max_pixels:
+        raise ValueError(
+            f"Image pixel count {width * height} exceeds maximum allowed limit of {max_pixels} pixels."
         )
 
-        # get file
-        with open(output_path, "rb") as f:
-            file_content = f.read()
 
-        # get file size
-        file_size = os.path.getsize(output_path)
+def generate_image_presets(
+    input_path: str,
+    output_dir: str,
+    presets: dict[str, int] | None = None,
+    quality: int = DEFAULT_WEBP_QUALITY,
+    max_dimension: int = MAX_IMAGE_DIMENSION,
+    max_pixels: int = MAX_IMAGE_PIXELS,
+) -> dict[str, str]:
+    """
+    Generate square 1:1 WebP presets (thumb 300x300, card 600x600, full 1200x1200)
+    into output_dir using pyvips. Validates dimensions before processing to prevent
+    decompression bombs.
+    """
+    if not os.path.isfile(input_path):
+        raise FileNotFoundError(f"Input image not found: {input_path}")
 
-        # compress image
-        print(f" [x] Starting crop_for_reels for {output_path}", flush=True)
-        final_reel_path = crop_for_reels(output_path, originalName)
+    os.makedirs(output_dir, exist_ok=True)
+    target_presets = presets or IMAGE_PRESETS
 
-        # Upload to AWS if s3_key is provided
-        if s3_key:
-            print(f" [x] Uploading processed image to S3: {s3_key}", flush=True)
-            aws_provider.upload_file(
-                final_reel_path, object_name=s3_key, content_type="image/jpeg"
-            )
+    image = pyvips.Image.new_from_file(input_path, access="random")
+    width = int(image.width)
+    height = int(image.height)
+    validate_image_dimensions(width, height, max_dimension=max_dimension, max_pixels=max_pixels)
 
-        # remove intermediate compressed file
-        if os.path.exists(output_path):
-            os.remove(output_path)
+    # Smart-crop to 1:1 square centered on the most salient region
+    side = min(width, height)
+    square_image = image.smartcrop(side, side, interesting="attention")
 
-        return file_content, file_size
+    generated_paths: dict[str, str] = {}
+    for preset_name, target_size in target_presets.items():
+        scale = target_size / float(side)
+        resized = square_image.resize(scale)
+        output_path = os.path.join(output_dir, f"{preset_name}.webp")
+        resized.write_to_file(output_path, Q=quality, strip=True)
+        generated_paths[preset_name] = output_path
+        logger.info(
+            "Generated WebP preset",
+            extra={"preset": preset_name, "size": target_size, "outputPath": output_path},
+        )
 
-    except Exception as e:
-        raise e
-
-
-def crop_for_reels(input_path: str, output_path: str):
-    # Load the image
-    image = pyvips.Image.new_from_file(input_path)
-
-    # Target Aspect Ratio (9:16)
-    target_ratio = 9 / 16
-
-    width = image.width
-    height = image.height
-    current_ratio = width / height
-
-    if current_ratio > target_ratio:
-        # Image is too wide (Landscape)
-        # We keep the height and calculate a narrower width
-        new_height = height
-        new_width = int(height * target_ratio)
-    else:
-        # Image is too tall
-        # We keep the width and calculate a shorter height
-        new_width = width
-        new_height = int(width / target_ratio)
-
-    # Use smartcrop to center the "interesting" part of the image
-    # 'interesting' can be: 'none', 'centre', 'entropy', 'attention'
-    cropped_image = image.smartcrop(new_width, new_height, interesting="attention")
-
-    # Final resize to standard Reel dimensions (1080x1920) for consistency
-    # This ensures even small photos are scaled up/down to the right size
-    scale = 1080 / new_width
-    final_image = cropped_image.resize(scale)
-
-    print(f"file name is {output_path}")
-
-    # Ensure the directory exists
-    target_dir = "compress&CropImage"
-    if not os.path.exists(target_dir):
-        os.makedirs(target_dir)
-
-    final_output_path = os.path.join(target_dir, os.path.basename(output_path))
-    print(f" [x] Saving final reel image to: {final_output_path}", flush=True)
-
-    # Save the result
-    final_image.write_to_file(final_output_path, Q=90, optimize_coding=True)
-    print(f" [x] Successfully saved reel image: {final_output_path}", flush=True)
-
-    return final_output_path
+    return generated_paths

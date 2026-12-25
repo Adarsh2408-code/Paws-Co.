@@ -3,7 +3,7 @@ namespace Panacee.Sigma.Application.Common.Interfaces;
 public interface IAwsMediaService
 {
     Task<AwsMediaUploadResult> UploadMediaAsync(Stream stream, string fileName, string folder = "uploads");
-    Task<AwsMediaUploadResult> UploadMediaAsync(string base64File, string fileName, string folder = "uploads");
+    Task<AwsMediaUploadResult> UploadStreamAsync(Stream stream, string objectKey, string contentType, CancellationToken cancellationToken = default);
     Task<AwsMediaDownloadResult> GetMediaAsync(string objectKey);
 }
 

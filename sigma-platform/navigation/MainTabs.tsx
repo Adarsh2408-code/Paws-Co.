@@ -1,10 +1,10 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import {
-  AccountScreen,
   CartScreen,
   CategoriesScreen,
   HomeScreen,
 } from "../features/marketplace/screens/PlaceholderScreens";
+import { AccountSellerEntryScreen } from "../features/seller/screens/AccountEntryScreen";
 
 export type MainTabParamList = {
   Home: undefined;
@@ -42,7 +42,7 @@ export default function MainTabs() {
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Categories" component={CategoriesScreen} />
       <Tab.Screen name="Cart" component={CartScreen} />
-      <Tab.Screen name="Account" component={AccountScreen} />
+      <Tab.Screen name="Account" component={AccountSellerEntryScreen} />
     </Tab.Navigator>
   );
 }

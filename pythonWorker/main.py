@@ -1,89 +1,305 @@
-import urllib
-import os
+import hashlib
+import hmac
 import json
-import threading
-import requests
-import pika
-import io
-import random
-import string
-import urllib.parse
-from PIL import Image
-from fastapi import FastAPI, BackgroundTasks, UploadFile, File
-from fastapi.responses import StreamingResponse
-from fastapi.middleware.cors import CORSMiddleware
-from dotenv import load_dotenv
-from contextlib import asynccontextmanager
-from vips_processor.vips_handler import imgeCompression
-from ffmpeg_processor.video_handler import compress_video
-from awsprovider import aws_provider
 import logging
+import os
+import tempfile
+import threading
+import time
+from contextlib import asynccontextmanager
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
-)
-logger = logging.getLogger(__name__)
+import pika
+import requests
+from dotenv import load_dotenv
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 
-# Load environment variables
+from awsprovider import get_aws_provider
+from ffmpeg_processor.video_handler import compress_video
+from vips_processor.vips_handler import generate_image_presets
+
 load_dotenv()
 
-app = FastAPI(title="Sigma Python Worker API", lifespan=lambda app: lifespan(app))
 
-# Add CORS middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+class JsonLogFormatter(logging.Formatter):
+    _RESERVED = {
+        "name", "msg", "args", "levelname", "levelno", "pathname", "filename",
+        "module", "exc_info", "exc_text", "stack_info", "lineno", "funcName",
+        "created", "msecs", "relativeCreated", "thread", "threadName",
+        "processName", "process", "taskName", "message",
+    }
+
+    def format(self, record: logging.LogRecord) -> str:
+        payload = {
+            "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+        }
+        for key, value in record.__dict__.items():
+            if key not in self._RESERVED and not key.startswith("_"):
+                payload[key] = value
+        if record.exc_info:
+            payload["exception"] = self.formatException(record.exc_info)
+        return json.dumps(payload, default=str)
+
+
+def _configure_logging() -> logging.Logger:
+    root = logging.getLogger()
+    root.setLevel(os.getenv("LOG_LEVEL", "INFO").upper())
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonLogFormatter())
+    root.handlers.clear()
+    root.addHandler(handler)
+    return logging.getLogger("media_worker")
+
+
+logger = _configure_logging()
 
 # RabbitMQ Configuration
 RABBITMQ_HOST = os.getenv("RABBITMQ_HOST", "localhost")
-RABBITMQ_PORT = int(os.getenv("RABBITMQ_PORT", 5672))
+RABBITMQ_PORT = int(os.getenv("RABBITMQ_PORT", "5672"))
 RABBITMQ_USER = os.getenv("RABBITMQ_USER", "guest")
 RABBITMQ_PASS = os.getenv("RABBITMQ_PASS", "guest")
-# Global variables for connection tracking
-RABBITMQ_QUEUES = os.getenv(
-    "RABBITMQ_QUEUES", "media_video_tasks,media_image_tasks"
-).split(",")
-_consumer_thread = None
+
+PROCESS_QUEUE = os.getenv("RABBITMQ_QUEUE", "media.process")
+DEAD_LETTER_EXCHANGE = os.getenv("RABBITMQ_DLX", "media.dlx")
+DEAD_LETTER_QUEUE = os.getenv("RABBITMQ_DLQ", "media.process.dlq")
+DEAD_LETTER_ROUTING_KEY = os.getenv("RABBITMQ_DLQ_ROUTING_KEY", "media.process.dlq")
+
+# Worker HTTP / Security Configuration
+HTTP_TIMEOUT_SECONDS = 30
+MAX_DOWNLOAD_IMAGE_BYTES = 10 * 1024 * 1024
+MAX_DOWNLOAD_VIDEO_BYTES = 100 * 1024 * 1024
+CALLBACK_BASE_URL = (os.getenv("MEDIA_CALLBACK_BASE_URL") or "").rstrip("/")
+CALLBACK_SECRET = os.getenv("MEDIA_CALLBACK_SECRET") or ""
+
+_consumer_thread: threading.Thread | None = None
 _consumer_connection = None
+_shutdown_event = threading.Event()
 
 
-def process_message(ch, method, properties, body):
+def sign_payload(raw_body: bytes, secret: str) -> str:
+    """Compute lowercase hex HMAC-SHA256 signature over raw callback body bytes."""
+    if not secret:
+        raise ValueError("MEDIA_CALLBACK_SECRET is not configured.")
+    return hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+
+
+def send_completion_callback(
+    media_id: int | str,
+    payload: dict,
+    callback_url: str | None = None,
+    secret: str | None = None,
+    timeout: int = HTTP_TIMEOUT_SECONDS,
+) -> requests.Response:
+    """
+    Send an HMAC-SHA256 signed completion callback to the backend API.
+    Always uses timeout=30 and raise_for_status().
+    """
+    target_url = callback_url or (
+        f"{CALLBACK_BASE_URL}/api/internal/media/{media_id}/complete" if CALLBACK_BASE_URL else ""
+    )
+    if not target_url:
+        raise ValueError("Media completion callback URL is not configured.")
+
+    signing_secret = secret if secret is not None else CALLBACK_SECRET
+    raw_body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    signature = sign_payload(raw_body, signing_secret)
+
+    headers = {
+        "Content-Type": "application/json",
+        "X-Worker-Signature": signature,
+    }
+    response = requests.post(target_url, data=raw_body, headers=headers, timeout=timeout)
+    response.raise_for_status()
+    return response
+
+
+def _send_failed_callback_best_effort(data: dict | None, reason: str) -> None:
+    if not isinstance(data, dict):
+        return
+    media_id = data.get("mediaId") or data.get("MediaId")
+    if media_id is None:
+        return
+
+    callback_url = data.get("callbackUrl") or data.get("CallbackUrl")
+    if not callback_url and not CALLBACK_BASE_URL:
+        return
+    if not CALLBACK_SECRET:
+        return
+
+    payload = {
+        "status": "Failed",
+        "failureReason": str(reason)[:500],
+    }
     try:
-        print(f" [x] Received message body: {body}", flush=True)
+        send_completion_callback(media_id, payload, callback_url=callback_url)
+        logger.info("Sent Failed completion callback", extra={"mediaId": media_id})
+    except Exception as cb_exc:
+        logger.error(
+            "Failed to send Failed completion callback",
+            extra={"mediaId": media_id, "error": str(cb_exc)},
+        )
+
+
+def download_source_file(source_url: str, destination_path: str, max_bytes: int, timeout: int = HTTP_TIMEOUT_SECONDS) -> int:
+    """Stream remote media to destination_path with strict timeout, status check, and size cap."""
+    with requests.get(source_url, stream=True, timeout=timeout) as response:
+        response.raise_for_status()
+        total_bytes = 0
+        with open(destination_path, "wb") as out_file:
+            for chunk in response.iter_content(chunk_size=1024 * 64):
+                if not chunk:
+                    continue
+                total_bytes += len(chunk)
+                if total_bytes > max_bytes:
+                    raise ValueError(f"Downloaded media exceeds max allowed size of {max_bytes} bytes.")
+                out_file.write(chunk)
+        if total_bytes == 0:
+            raise ValueError("Downloaded media file is empty.")
+        return total_bytes
+
+
+def process_job_logic(data: dict) -> dict:
+    """
+    Download, process, upload generated assets, and send HMAC-signed Ready callback.
+    Every job executes strictly inside tempfile.TemporaryDirectory() so zero temp files leak.
+    Raises on any error so callers never ack failed jobs.
+    """
+    if not isinstance(data, dict):
+        raise ValueError("Job payload must be a JSON object.")
+
+    source_url = data.get("sourceUrl") or data.get("SourceUrl") or data.get("s3Url")
+    if not source_url or not isinstance(source_url, str):
+        raise ValueError("Missing required 'sourceUrl' in job payload.")
+
+    media_id = data.get("mediaId") or data.get("MediaId")
+    product_id = data.get("productId") or data.get("ProductId") or "general"
+    storage_key = str(data.get("storageKey") or data.get("StorageKey") or data.get("filePath") or "")
+    callback_url = data.get("callbackUrl") or data.get("CallbackUrl")
+
+    job_type = str(data.get("type") or data.get("Type") or data.get("jobType") or "image").lower()
+    if job_type == "image" and storage_key.lower().endswith(".mp4"):
+        job_type = "video"
+
+    if job_type not in ("image", "video"):
+        raise ValueError(f"Unsupported job type: {job_type}")
+
+    provider = get_aws_provider()
+    object_prefix = f"processed/{product_id}/{media_id if media_id is not None else 'item'}"
+
+    logger.info(
+        "Starting media job",
+        extra={"mediaId": media_id, "productId": product_id, "jobType": job_type, "storageKey": storage_key},
+    )
+
+    with tempfile.TemporaryDirectory(prefix="media_job_") as tmpdir:
+        if job_type == "image":
+            input_path = os.path.join(tmpdir, "input_image")
+            download_source_file(source_url, input_path, max_bytes=MAX_DOWNLOAD_IMAGE_BYTES)
+
+            preset_paths = generate_image_presets(input_path, tmpdir)
+            thumb_url = provider.upload_file(preset_paths["thumb"], f"{object_prefix}/thumb.webp", content_type="image/webp")
+            card_url = provider.upload_file(preset_paths["card"], f"{object_prefix}/card.webp", content_type="image/webp")
+            full_url = provider.upload_file(preset_paths["full"], f"{object_prefix}/full.webp", content_type="image/webp")
+
+            callback_payload = {
+                "status": "Ready",
+                "thumbUrl": thumb_url,
+                "cardUrl": card_url,
+                "fullUrl": full_url,
+                "videoUrl": None,
+            }
+        else:
+            input_path = os.path.join(tmpdir, "input.mp4")
+            output_path = os.path.join(tmpdir, "output.mp4")
+            download_source_file(source_url, input_path, max_bytes=MAX_DOWNLOAD_VIDEO_BYTES)
+
+            compress_video(input_path, output_path)
+            video_url = provider.upload_file(output_path, f"{object_prefix}/video.mp4", content_type="video/mp4")
+
+            callback_payload = {
+                "status": "Ready",
+                "thumbUrl": None,
+                "cardUrl": None,
+                "fullUrl": None,
+                "videoUrl": video_url,
+            }
+
+    if media_id is not None:
+        send_completion_callback(media_id, callback_payload, callback_url=callback_url)
+
+    logger.info(
+        "Media job completed successfully",
+        extra={"mediaId": media_id, "productId": product_id, "jobType": job_type},
+    )
+    return callback_payload
+
+
+def process_message(ch, method, properties, body: bytes) -> None:
+    """
+    RabbitMQ consumer callback.
+    ONLY calls basic_ack AFTER R2/S3 uploads AND HMAC-signed completion callback succeed.
+    On unrecoverable errors, attempts a Failed callback, then calls basic_nack(requeue=False)
+    to route the message to media.process.dlq.
+    """
+    data = None
+    try:
         data = json.loads(body)
-        print(f" [x] Parsed message data: {data}", flush=True)
-        print(f" [x] Received from RabbitMQ ({method.routing_key})", flush=True)
+        if not isinstance(data, dict):
+            raise ValueError("Decoded RabbitMQ payload is not a JSON object.")
 
-        # Use the shared logic
         process_job_logic(data)
-
         ch.basic_ack(delivery_tag=method.delivery_tag)
-    except Exception as e:
-        import traceback
+        logger.info(
+            "Message acknowledged",
+            extra={"deliveryTag": method.delivery_tag, "mediaId": data.get("mediaId") or data.get("MediaId")},
+        )
+    except Exception as exc:
+        logger.exception(
+            "Unrecoverable media job failure; routing message to DLQ",
+            extra={"deliveryTag": method.delivery_tag, "error": str(exc)},
+        )
+        _send_failed_callback_best_effort(data, str(exc))
+        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
 
-        print(f" [!] Error processing message: {e}", flush=True)
-        traceback.print_exc()
-        # Acknowledge anyway to avoid clogging, or use nack with requeue=False
-        ch.basic_ack(delivery_tag=method.delivery_tag)
+
+def declare_rabbitmq_topology(channel) -> None:
+    """Declare durable dead-letter exchange/queue and durable media.process queue."""
+    channel.exchange_declare(
+        exchange=DEAD_LETTER_EXCHANGE,
+        exchange_type="direct",
+        durable=True,
+        auto_delete=False,
+    )
+    channel.queue_declare(
+        queue=DEAD_LETTER_QUEUE,
+        durable=True,
+        exclusive=False,
+        auto_delete=False,
+    )
+    channel.queue_bind(
+        queue=DEAD_LETTER_QUEUE,
+        exchange=DEAD_LETTER_EXCHANGE,
+        routing_key=DEAD_LETTER_ROUTING_KEY,
+    )
+    channel.queue_declare(
+        queue=PROCESS_QUEUE,
+        durable=True,
+        exclusive=False,
+        auto_delete=False,
+        arguments={
+            "x-dead-letter-exchange": DEAD_LETTER_EXCHANGE,
+            "x-dead-letter-routing-key": DEAD_LETTER_ROUTING_KEY,
+        },
+    )
 
 
-def start_rabbitmq_consumer():
+def start_rabbitmq_consumer() -> None:
     global _consumer_connection
-    while True:
+    while not _shutdown_event.is_set():
         try:
-            # If we already have a connection that is open, don't create a new one
-            if _consumer_connection and _consumer_connection.is_open:
-                print(
-                    " [!] RabbitMQ connection already open. Skipping re-connect.",
-                    flush=True,
-                )
-                break
-
             credentials = pika.PlainCredentials(RABBITMQ_USER, RABBITMQ_PASS)
             parameters = pika.ConnectionParameters(
                 host=RABBITMQ_HOST,
@@ -95,230 +311,61 @@ def start_rabbitmq_consumer():
 
             _consumer_connection = pika.BlockingConnection(parameters)
             channel = _consumer_connection.channel()
-
-            # Ensure the worker only gets one message at a time
             channel.basic_qos(prefetch_count=1)
+            declare_rabbitmq_topology(channel)
+            channel.basic_consume(queue=PROCESS_QUEUE, on_message_callback=process_message, auto_ack=False)
 
-            for queue in RABBITMQ_QUEUES:
-                channel.queue_declare(queue=queue, durable=True)
-                channel.basic_consume(queue=queue, on_message_callback=process_message)
-
-            print(
-                f" [*] Waiting for messages in {RABBITMQ_QUEUES}. To exit press CTRL+C",
-                flush=True,
-            )
-
+            logger.info("Consuming from RabbitMQ", extra={"queue": PROCESS_QUEUE, "dlq": DEAD_LETTER_QUEUE})
             channel.start_consuming()
-        except pika.exceptions.AMQPConnectionError:
-            print(" [!] Connection lost. Retrying in 5 seconds...")
-            import time
-
+        except pika.exceptions.AMQPConnectionError as exc:
+            logger.warning("RabbitMQ connection lost; retrying", extra={"error": str(exc)})
             time.sleep(5)
-        except Exception as e:
-            print(f" [!] Unexpected error: {e}")
-            import time
-
+        except Exception as exc:
+            logger.exception("Unexpected RabbitMQ consumer error; retrying", extra={"error": str(exc)})
             time.sleep(5)
-
-
-# rabbit MQ worker for image processing
-
-
-def compress_image_with_worker(data: dict):
-    if data is None:
-        return
-    try:
-        source = data.get("s3Url") or data.get("sourceUrl")
-        if not source:
-            print(" [!] No s3Url or sourceUrl found in message data", flush=True)
-            return
-
-        # Get the original name or derive from source
-        name = (
-            data.get("originalName") or os.path.basename(source) or "unknown_image.jpg"
-        )
-
-        # Create a safe filename (replace spaces and special chars)
-        safe_name = "".join([c if c.isalnum() or c in "._-" else "_" for c in name])
-
-        # get image from public url in form of stream
-        print(f" [x] Fetching image from: {source}", flush=True)
-        response = requests.get(source, stream=True)
-
-        # open and save image to a folder
-        if response.status_code == 200:
-            if not os.path.exists("rawImages"):
-                os.makedirs("rawImages")
-
-            file_path = f"rawImages/{safe_name}"
-            with open(file_path, "wb") as f:
-                for chunk in response.iter_content(chunk_size=1024):
-                    f.write(chunk)
-
-            print(f" [x] Image downloaded to {file_path}", flush=True)
-
-            img_content, file_size = imgeCompression(
-                file_path, safe_name, 50, s3_key=data.get("filePath")
-            )
-            print(f" [x] Image compressed successfully", flush=True)
-            print(f" [x] Image size: {file_size}", flush=True)
-
-        # convert to image using PIL
-        # image = Image.open(encoded_name)
-
-    except Exception as e:
-        import traceback
-
-        print(f" [!] Error fetching or compressing image: {e}", flush=True)
-        traceback.print_exc()
-
-
-def compress_video_with_worker(data: dict):
-    if data is None:
-        return
-    try:
-        source = data.get("s3Url") or data.get("sourceUrl")
-        if not source:
-            print(" [!] No s3Url or sourceUrl found in message data", flush=True)
-            return
-
-        name = data.get("originalName") or os.path.basename(source) or "unknown_video.mp4"
-        safe_name = "".join([c if c.isalnum() or c in "._-" else "_" for c in name])
-
-        if not os.path.exists("rawVideos"):
-            os.makedirs("rawVideos")
-
-        file_path = f"rawVideos/{safe_name}"
-        print(f" [x] Fetching video from: {source}", flush=True)
-        response = requests.get(source, stream=True)
-
-        if response.status_code == 200:
-            with open(file_path, "wb") as f:
-                for chunk in response.iter_content(chunk_size=1024 * 1024):  # 1MB chunks for video
-                    f.write(chunk)
-
-            print(f" [x] Video downloaded to {file_path}", flush=True)
-
-            if not os.path.exists("compress&CropVideo"):
-                os.makedirs("compress&CropVideo")
-
-            output_name = f"compressed_{safe_name}"
-            output_path = f"compress&CropVideo/{output_name}"
-
-            success = compress_video(file_path, output_path)
-
-            if success:
-                print(f" [x] Video compressed successfully: {output_path}", flush=True)
-                # Upload to AWS
-                s3_key = data.get("filePath")
-                if s3_key:
-                    print(f" [x] Uploading processed video to S3: {s3_key}", flush=True)
-                    aws_provider.upload_file(output_path, s3_key, content_type="video/mp4")
-                    print(f" [x] S3 sync complete", flush=True)
-            else:
-                print(f" [!] Video compression failed", flush=True)
-
-    except Exception as e:
-        import traceback
-        print(f" [!] Error fetching or compressing video: {e}", flush=True)
-        traceback.print_exc()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _consumer_thread
-
-    # Startup logic
+    _shutdown_event.clear()
     if _consumer_thread is None or not _consumer_thread.is_alive():
         _consumer_thread = threading.Thread(target=start_rabbitmq_consumer, daemon=True)
         _consumer_thread.start()
-        print(" [*] RabbitMQ Consumer Thread Initialized", flush=True)
-    else:
-        print(" [!] RabbitMQ Consumer Thread already running", flush=True)
+        logger.info("RabbitMQ consumer thread initialized")
 
     yield
 
-    # Shutdown logic
+    _shutdown_event.set()
     if _consumer_connection and _consumer_connection.is_open:
-        print(" [*] Closing RabbitMQ connection...", flush=True)
+        logger.info("Closing RabbitMQ connection")
         _consumer_connection.close()
+
+
+app = FastAPI(title="Paws-Co. Python Media Worker", lifespan=lifespan)
 
 
 @app.get("/")
 async def root():
-    return {"message": "Sigma Python Worker is running", "queues": RABBITMQ_QUEUES}
-
-
-@app.post("/compress")
-async def compress_image(file: UploadFile = File(...), quality: int = 70):
-    """
-    Compresses an uploaded image and returns the result.
-    """
-    try:
-        # Read the image
-        img_content = await file.read()
-        image = Image.open(io.BytesIO(img_content))
-
-        # Convert RGBA to RGB if necessary (JPEG doesn't support alpha)
-        if image.mode in ("RGBA", "P"):
-            image = image.convert("RGB")
-
-        # Compress in memory
-        out_io = io.BytesIO()
-        image.save(out_io, format="JPEG", quality=quality, optimize=True)
-        out_io.seek(0)
-
-        return StreamingResponse(
-            out_io,
-            media_type="image/jpeg",
-            headers={
-                "Content-Disposition": f"attachment; filename=compressed_{file.filename}"
-            },
-        )
-    except Exception as e:
-        return {"error": str(e)}
-
-
-@app.post("/process-task")
-async def manual_process_task(task_data: dict, background_tasks: BackgroundTasks):
-    """
-    Manually trigger the processing logic for a media task.
-    This mimics receiving a message from RabbitMQ.
-    """
-    # We use background_tasks to not block the HTTP response
-    background_tasks.add_task(process_job_logic, task_data)
-    return {"message": "Task received and queued for processing", "task": task_data}
-
-
-def process_job_logic(data: dict):
-    # This is the core logic that both RabbitMQ and the API endpoint will use
-    try:
-        print(f" [x] Processing task: {data}", flush=True)
-        job_type = data.get("type") or data.get("jobType")
-        
-        # Robust check: if type is image but file is mp4, treat as video
-        file_path_lower = (data.get("filePath") or "").lower()
-        if job_type == "image" and file_path_lower.endswith(".mp4"):
-            print(" [!] Task labeled as image but file is .mp4. Treating as video.", flush=True)
-            job_type = "video"
-            
-        if job_type == "video":
-            compress_video_with_worker(data)
-        else:
-            # Default to image for backward compatibility
-            compress_image_with_worker(data)
-            
-        print(" [x] Processing complete", flush=True)
-    except Exception as e:
-        print(f" [!] Error during processing: {e}", flush=True)
+    return {"service": "paws-co-media-worker", "queue": PROCESS_QUEUE, "dlq": DEAD_LETTER_QUEUE}
 
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "rabbitmq": "connected (background thread)"}
+    connected = bool(_consumer_connection and getattr(_consumer_connection, "is_open", False))
+    status = "healthy" if connected else "degraded"
+    return JSONResponse(
+        status_code=200,
+        content={
+            "status": status,
+            "rabbitmq_connected": connected,
+            "queue": PROCESS_QUEUE,
+            "dlq": DEAD_LETTER_QUEUE,
+        },
+    )
 
 
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=False)
