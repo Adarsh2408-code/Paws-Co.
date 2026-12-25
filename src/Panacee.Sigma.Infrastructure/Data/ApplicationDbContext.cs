@@ -32,32 +32,30 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
 
     public DbSet<UserSession> UserSessions => Set<UserSession>();
 
-    public DbSet<Sector> Sectors => Set<Sector>();
-
-    public DbSet<Category> Categories => Set<Category>();
-
-    public DbSet<Brand> Brands => Set<Brand>();
-
+    // Marketplace
     public DbSet<SellerProfile> SellerProfiles => Set<SellerProfile>();
-
-    public DbSet<SellerPickupAddress> SellerPickupAddresses => Set<SellerPickupAddress>();
-
-    public DbSet<SellerKycDocument> SellerKycDocuments => Set<SellerKycDocument>();
-
-    public DbSet<SellerStatusHistory> SellerStatusHistories => Set<SellerStatusHistory>();
-
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Brand> Brands => Set<Brand>();
     public DbSet<Product> Products => Set<Product>();
-
     public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
-
-    public DbSet<ProductMedia> ProductMedia => Set<ProductMedia>();
-
-    public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
-
-    public DbSet<PetProfile> PetProfiles => Set<PetProfile>();
-
+    public DbSet<ProductMedia> ProductMedias => Set<ProductMedia>();
     public DbSet<UserAddress> UserAddresses => Set<UserAddress>();
-
+    public DbSet<PetProfile> PetProfiles => Set<PetProfile>();
+    public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
+    public DbSet<Cart> Carts => Set<Cart>();
+    public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<SubOrder> SubOrders => Set<SubOrder>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
+    public DbSet<Shipment> Shipments => Set<Shipment>();
+    public DbSet<ReturnRequest> ReturnRequests => Set<ReturnRequest>();
+    public DbSet<SubOrderStatusHistory> SubOrderStatusHistories => Set<SubOrderStatusHistory>();
+    public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+    public DbSet<Settlement> Settlements => Set<Settlement>();
+    public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
+    public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
 
     public DbSet<Order> Orders => Set<Order>();
