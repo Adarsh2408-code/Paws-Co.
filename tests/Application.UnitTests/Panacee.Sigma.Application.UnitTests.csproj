@@ -24,5 +24,6 @@
     <ItemGroup>
         <ProjectReference Include="..\..\src\Panacee.Sigma.Application\Panacee.Sigma.Application.csproj" />
         <ProjectReference Include="..\..\src\Panacee.Sigma.Infrastructure\Panacee.Sigma.Infrastructure.csproj" />
+        <ProjectReference Include="..\..\src\Panacee.Sigma.Web\Panacee.Sigma.Web.csproj" />
     </ItemGroup>
 </Project>
