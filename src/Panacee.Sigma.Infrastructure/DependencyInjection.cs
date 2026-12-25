@@ -98,6 +98,17 @@ public static class DependencyInjection
         builder.Services.AddTransient<Panacee.Sigma.Application.Common.Interfaces.IEmailSender, Panacee.Sigma.Infrastructure.Services.Email.EmailService>();
         builder.Services.AddTransient<Panacee.Sigma.Application.Common.Interfaces.IFeatureFlagService, Panacee.Sigma.Infrastructure.Services.FeatureFlags.FeatureFlagService>();
         builder.Services.AddScoped<ISearchService, Panacee.Sigma.Infrastructure.Services.Search.EfCatalogSearchService>();
+        builder.Services.AddScoped<Panacee.Sigma.Infrastructure.Services.Settlements.SettlementCalculationService>();
+        builder.Services.AddSingleton<IPaymentGateway, Panacee.Sigma.Infrastructure.Services.Shipping.DevPaymentGateway>();
+        if (builder.Environment.IsDevelopment())
+        {
+            builder.Services.AddSingleton<IShippingProvider, Panacee.Sigma.Infrastructure.Services.Shipping.DevShippingProvider>();
+        }
+        else
+        {
+            builder.Services.AddHttpClient<IShippingProvider, Panacee.Sigma.Infrastructure.Services.Shipping.ShiprocketShippingProvider>();
+        }
+        builder.Services.AddHostedService<Panacee.Sigma.Infrastructure.Services.Outbox.OutboxDispatcherService>();
 
         builder.Services.AddSingleton<IAmazonS3>(_ =>
         {
