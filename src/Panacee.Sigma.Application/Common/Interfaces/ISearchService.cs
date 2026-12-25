@@ -1,48 +1,43 @@
+using Panacee.Sigma.Domain.Enums;
+
 namespace Panacee.Sigma.Application.Common.Interfaces;
 
-public record CatalogSearchRequest(
-    string? Query = null,
-    string? Species = null,
+public sealed record CatalogSearchQuery(
+    string? Keyword = null,
+    PetSpecies? Species = null,
     int? CategoryId = null,
     string? CategorySlug = null,
     int? BrandId = null,
-    string? LifeStage = null,
-    string? BreedSize = null,
+    PetLifeStage? LifeStage = null,
+    PetBreedSize? BreedSize = null,
     string? DietaryTag = null,
     long? MinPricePaise = null,
     long? MaxPricePaise = null,
-    double? MinRating = null,
+    decimal? MinRating = null,
     bool InStockOnly = false,
-    string? Sort = "relevance",
+    string Sort = "relevance",
     int Page = 1,
     int PageSize = 20);
 
-public record ProductListItemDto(
-    int Id,
+public sealed record CatalogSearchItem(
+    int ProductId,
     string Title,
     string Slug,
-    string? Species,
-    string? LifeStage,
-    string? BreedSize,
+    PetSpecies Species,
     long MinPricePaise,
-    double AverageRating,
-    int RatingCount,
-    int CategoryId,
-    string CategoryName,
-    string CategorySlug,
-    int? BrandId,
-    string? BrandName,
-    string? ThumbnailUrl,
+    decimal AverageRating,
+    int ReviewCount,
     bool InStock);
 
-public record CatalogSearchResult(
-    IReadOnlyList<ProductListItemDto> Items,
+public sealed record CatalogSearchResult(
+    IReadOnlyList<CatalogSearchItem> Items,
+    long TotalCount,
     int Page,
-    int PageSize,
-    int TotalCount,
-    int TotalPages);
+    int PageSize);
 
 public interface ISearchService
 {
-    Task<CatalogSearchResult> SearchProductsAsync(CatalogSearchRequest request, CancellationToken cancellationToken = default);
+    Task<CatalogSearchResult> SearchAsync(CatalogSearchQuery query, CancellationToken ct = default);
+    Task IndexProductAsync(int productId, CancellationToken ct = default);
+    Task RemoveProductAsync(int productId, CancellationToken ct = default);
 }

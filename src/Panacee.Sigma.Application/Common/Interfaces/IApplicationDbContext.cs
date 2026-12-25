@@ -25,32 +25,30 @@ public interface IApplicationDbContext
 
     DbSet<UserSession> UserSessions { get; }
 
-    DbSet<Sector> Sectors { get; }
-
-    DbSet<Category> Categories { get; }
-
-    DbSet<Brand> Brands { get; }
-
+    // Marketplace
     DbSet<SellerProfile> SellerProfiles { get; }
-
-    DbSet<SellerPickupAddress> SellerPickupAddresses { get; }
-
-    DbSet<SellerKycDocument> SellerKycDocuments { get; }
-
-    DbSet<SellerStatusHistory> SellerStatusHistories { get; }
-
+    DbSet<Category> Categories { get; }
+    DbSet<Brand> Brands { get; }
     DbSet<Product> Products { get; }
-
     DbSet<ProductVariant> ProductVariants { get; }
-
-    DbSet<ProductMedia> ProductMedia { get; }
-
-    DbSet<WishlistItem> WishlistItems { get; }
-
-    DbSet<PetProfile> PetProfiles { get; }
-
+    DbSet<ProductMedia> ProductMedias { get; }
     DbSet<UserAddress> UserAddresses { get; }
-
+    DbSet<PetProfile> PetProfiles { get; }
+    DbSet<WishlistItem> WishlistItems { get; }
+    DbSet<Cart> Carts { get; }
+    DbSet<CartItem> CartItems { get; }
+    DbSet<Order> Orders { get; }
+    DbSet<SubOrder> SubOrders { get; }
+    DbSet<OrderItem> OrderItems { get; }
+    DbSet<Payment> Payments { get; }
+    DbSet<WebhookEvent> WebhookEvents { get; }
+    DbSet<Shipment> Shipments { get; }
+    DbSet<ReturnRequest> ReturnRequests { get; }
+    DbSet<SubOrderStatusHistory> SubOrderStatusHistories { get; }
+    DbSet<LedgerEntry> LedgerEntries { get; }
+    DbSet<Settlement> Settlements { get; }
+    DbSet<OutboxEvent> OutboxEvents { get; }
+    DbSet<ProductReview> ProductReviews { get; }
     DbSet<Coupon> Coupons { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
