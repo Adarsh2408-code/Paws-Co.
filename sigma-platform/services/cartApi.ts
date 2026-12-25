@@ -96,3 +96,35 @@ export function useAddToCartMutation(isAuthenticated: boolean) {
     },
   });
 }
+
+export function useUpdateCartItemMutation(isAuthenticated: boolean) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ variantId, quantity }: { variantId: number; quantity: number }) => {
+      if (isAuthenticated) {
+        await cartApi.updateItem(variantId, quantity);
+      } else {
+        await guestCartStore.updateQuantity(variantId, quantity);
+      }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["cart"] });
+    },
+  });
+}
+
+export function useRemoveCartItemMutation(isAuthenticated: boolean) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (variantId: number) => {
+      if (isAuthenticated) {
+        await cartApi.removeItem(variantId);
+      } else {
+        await guestCartStore.removeItem(variantId);
+      }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["cart"] });
+    },
+  });
+}

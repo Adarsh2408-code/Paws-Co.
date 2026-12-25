@@ -42,3 +42,20 @@ export function useCreateAddressMutation() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: addressKeys.all }),
   });
 }
+
+export function useUpdateAddressMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: AddressUpsertRequest }) =>
+      addressApi.update(id, payload),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: addressKeys.all }),
+  });
+}
+
+export function useDeleteAddressMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => addressApi.remove(id),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: addressKeys.all }),
+  });
+}

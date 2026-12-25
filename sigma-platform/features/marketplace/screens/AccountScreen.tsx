@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Badge, Button, Card } from "../../../components/ui";
@@ -8,7 +8,7 @@ import { useAddressesQuery } from "../../../services/addressApi";
 import { useMyOrdersQuery } from "../../../services/orderApi";
 import { useMyPetsQuery } from "../../../services/petProfileApi";
 import { useWishlistQuery } from "../../../services/wishlistApi";
-import { borders, colors, spacing, typography } from "../../../theme/tokens";
+import { borders, colors, spacing, touchTarget, typography } from "../../../theme/tokens";
 import { getAuthRoles } from "../../../utils/authRoles";
 
 type NavProp = NativeStackNavigationProp<RootCommerceStackParamList>;
@@ -59,22 +59,22 @@ export function AccountScreen() {
       <Card style={styles.card}>
         <Text style={styles.sectionTitle}>Your Account</Text>
 
-        <View style={styles.menuRow}>
+        <Pressable style={styles.menuRow} onPress={() => navigation.navigate("Orders")}>
           <Text style={styles.rowLabel}>Orders</Text>
           <Badge label={`${ordersQuery.data?.totalCount ?? 0}`} tone="neutral" />
-        </View>
-        <View style={styles.menuRow}>
+        </Pressable>
+        <Pressable style={styles.menuRow} onPress={() => navigation.navigate("Addresses")}>
           <Text style={styles.rowLabel}>Addresses</Text>
           <Badge label={`${addressesQuery.data?.length ?? 0}`} tone="neutral" />
-        </View>
-        <View style={styles.menuRow}>
+        </Pressable>
+        <Pressable style={styles.menuRow} onPress={() => navigation.navigate("Wishlist")}>
           <Text style={styles.rowLabel}>Wishlist</Text>
           <Badge label={`${wishlistQuery.data?.length ?? 0}`} tone="neutral" />
-        </View>
-        <View style={[styles.menuRow, styles.menuRowLast]}>
+        </Pressable>
+        <Pressable style={[styles.menuRow, styles.menuRowLast]} onPress={() => navigation.navigate("PetProfiles")}>
           <Text style={styles.rowLabel}>My Pets</Text>
           <Badge label={`${petsQuery.data?.length ?? 0}`} tone="accent" />
-        </View>
+        </Pressable>
       </Card>
 
       <Card style={styles.card}>
@@ -113,37 +113,16 @@ export function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.canvas,
-  },
-  content: {
-    padding: spacing.lg,
-    gap: spacing.lg,
-    paddingBottom: spacing.xxxl,
-  },
-  card: {
-    gap: spacing.md,
-  },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: spacing.sm,
-  },
-  eyebrow: {
-    ...typography.eyebrow,
-  },
-  title: {
-    ...typography.title,
-  },
-  sectionTitle: {
-    ...typography.heading,
-  },
-  muted: {
-    ...typography.caption,
-  },
+  screen: { flex: 1, backgroundColor: colors.canvas },
+  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxxl },
+  card: { gap: spacing.md },
+  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: spacing.sm },
+  eyebrow: { ...typography.eyebrow },
+  title: { ...typography.title },
+  sectionTitle: { ...typography.heading },
+  muted: { ...typography.caption },
   menuRow: {
+    minHeight: touchTarget.minHeight,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
@@ -151,11 +130,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: borders.hairline,
     borderBottomColor: colors.border,
   },
-  menuRowLast: {
-    borderBottomWidth: 0,
-    paddingBottom: 0,
-  },
-  rowLabel: {
-    ...typography.bodyStrong,
-  },
+  menuRowLast: { borderBottomWidth: 0, paddingBottom: 0 },
+  rowLabel: { ...typography.bodyStrong },
 });

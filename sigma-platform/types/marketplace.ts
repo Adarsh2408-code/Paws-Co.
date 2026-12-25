@@ -135,6 +135,8 @@ export interface ProductMediaDto {
   thumbUrl?: string | null;
   cardUrl?: string | null;
   fullUrl?: string | null;
+  videoUrl?: string | null;
+  mediaType?: "Image" | "Video" | number;
   altText?: string | null;
   sortOrder: number;
 }
@@ -303,6 +305,16 @@ export interface SubOrderDto {
   items?: OrderItemDto[];
 }
 
+export interface OrderPaymentDto {
+  id?: number;
+  gatewayName?: string;
+  externalOrderId?: string | null;
+  externalPaymentId?: string | null;
+  amountPaise?: number;
+  status?: string | number;
+  rawResponseJson?: string | null;
+}
+
 export interface OrderDto {
   id: number;
   orderNumber: string;
@@ -317,6 +329,67 @@ export interface OrderDto {
   couponCode?: string | null;
   created?: string;
   subOrders: SubOrderDto[];
+  payments?: OrderPaymentDto[];
+}
+
+export interface ProductReviewDto {
+  id: number;
+  productId: number;
+  rating: number;
+  title?: string | null;
+  body?: string | null;
+  created: string;
+}
+
+export interface CreateReviewRequest {
+  rating: number;
+  title?: string | null;
+  body?: string | null;
+}
+
+export interface ReturnRequestDto {
+  id: number;
+  subOrderId: number;
+  status: string;
+  reason: string;
+  refundAmountPaise: number;
+}
+
+export interface CreateReturnRequest {
+  reason: string;
+}
+
+export const COD_CAP_PAISE = 300000;
+
+export function getApiErrorStatus(err: unknown): number | undefined {
+  if (!err || typeof err !== "object") return undefined;
+  const response = (err as { response?: { status?: number } }).response;
+  return response?.status;
+}
+
+export function getApiErrorMessage(err: unknown, fallback: string): string {
+  if (err && typeof err === "object") {
+    const responseData = (err as { response?: { data?: unknown } }).response?.data;
+    if (typeof responseData === "string" && responseData.trim()) {
+      return responseData;
+    }
+    if (responseData && typeof responseData === "object") {
+      const record = responseData as { detail?: string; title?: string; message?: string };
+      if (record.detail) return record.detail;
+      if (record.title) return record.title;
+      if (record.message) return record.message;
+    }
+  }
+  if (err instanceof Error && err.message.trim()) return err.message;
+  return fallback;
+}
+
+export function createIdempotencyKey(): string {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
+    const r = Math.floor(Math.random() * 16);
+    const v = char === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
 }
 
 export interface PagedOrdersResult {

@@ -43,6 +43,15 @@ export function useCreatePetMutation() {
   });
 }
 
+export function useUpdatePetMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: UpsertPetProfileRequest }) =>
+      petProfileApi.updatePet(id, payload),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: petProfileKeys.all }),
+  });
+}
+
 export function useDeletePetMutation() {
   const queryClient = useQueryClient();
   return useMutation({

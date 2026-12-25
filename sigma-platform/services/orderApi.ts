@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import ApiClient from "./ApiClient";
-import type { CheckoutRequest, OrderDto, PagedOrdersResult } from "../types/marketplace";
+import type {
+  CheckoutRequest,
+  CreateReturnRequest,
+  OrderDto,
+  PagedOrdersResult,
+  ReturnRequestDto,
+} from "../types/marketplace";
 
 export const orderKeys = {
   list: (page: number, pageSize: number) => ["orders", "list", page, pageSize] as const,
@@ -36,6 +42,14 @@ export const orderApi = {
     const { data } = await ApiClient.post<string>(`orders/${id}/cancel`, {});
     return data;
   },
+
+  async requestReturn(subOrderId: number, payload: CreateReturnRequest): Promise<ReturnRequestDto> {
+    const { data } = await ApiClient.post<ReturnRequestDto>(
+      `suborders/${subOrderId}/returns`,
+      payload
+    );
+    return data;
+  },
 };
 
 export function useMyOrdersQuery(enabled: boolean, page = 1, pageSize = 20) {
@@ -54,10 +68,31 @@ export function useOrderDetailQuery(id: number, enabled: boolean) {
   });
 }
 
+export function useCheckoutMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ payload, idempotencyKey }: { payload: CheckoutRequest; idempotencyKey: string }) =>
+      orderApi.checkout(payload, idempotencyKey),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["cart"] });
+      void queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+}
+
 export function useCancelOrderMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => orderApi.cancelOrder(id),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["orders"] }),
+  });
+}
+
+export function useRequestReturnMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ subOrderId, reason }: { subOrderId: number; reason: string }) =>
+      orderApi.requestReturn(subOrderId, { reason }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["orders"] }),
   });
 }

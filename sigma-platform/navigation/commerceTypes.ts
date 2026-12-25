@@ -1,5 +1,5 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
-import type { CatalogSortOption } from "../types/marketplace";
+import type { CatalogSortOption, OrderDto } from "../types/marketplace";
 
 export type CommerceTabParamList = {
   Home: undefined;
@@ -24,7 +24,23 @@ export type RootCommerceStackParamList = {
     slug: string;
     title?: string;
   };
+  Checkout: {
+    couponCode?: string;
+  } | undefined;
+  OrderConfirmation: {
+    order: OrderDto;
+  };
+  Orders: undefined;
+  OrderDetail: {
+    orderId: number;
+  };
+  Addresses: undefined;
+  Wishlist: undefined;
+  PetProfiles: undefined;
   SellerDashboard: undefined;
   SellerKyc: undefined;
-  Auth: undefined;
+  Auth: {
+    returnTo?: "Checkout";
+    couponCode?: string;
+  } | undefined;
 };
