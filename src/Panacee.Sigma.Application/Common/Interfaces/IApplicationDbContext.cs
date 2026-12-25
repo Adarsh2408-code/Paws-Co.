@@ -51,5 +51,23 @@ public interface IApplicationDbContext
     DbSet<ProductReview> ProductReviews { get; }
     DbSet<Coupon> Coupons { get; }
 
+    DbSet<Order> Orders { get; }
+
+    DbSet<SubOrder> SubOrders { get; }
+
+    DbSet<SubOrderItem> SubOrderItems { get; }
+
+    DbSet<SubOrderStatusHistory> SubOrderStatusHistories { get; }
+
+    DbSet<ReturnRequest> ReturnRequests { get; }
+
+    DbSet<ProductReview> ProductReviews { get; }
+
+    DbSet<LedgerEntry> LedgerEntries { get; }
+
+    DbSet<Settlement> Settlements { get; }
+
+    DbSet<OutboxEvent> OutboxEvents { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

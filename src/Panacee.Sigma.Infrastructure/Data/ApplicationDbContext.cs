@@ -58,23 +58,23 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-    {
-        if (Database.ProviderName != null &&
-            Database.ProviderName.Contains("Sqlite", StringComparison.OrdinalIgnoreCase))
-        {
-            foreach (var entry in ChangeTracker.Entries<ProductVariant>())
-            {
-                if (entry.State == EntityState.Modified)
-                {
-                    entry.Property(v => v.RowVersion).OriginalValue = entry.Entity.RowVersion;
-                    entry.Entity.RowVersion += 1;
-                }
-            }
-        }
+    public DbSet<Order> Orders => Set<Order>();
 
-        return base.SaveChangesAsync(cancellationToken);
-    }
+    public DbSet<SubOrder> SubOrders => Set<SubOrder>();
+
+    public DbSet<SubOrderItem> SubOrderItems => Set<SubOrderItem>();
+
+    public DbSet<SubOrderStatusHistory> SubOrderStatusHistories => Set<SubOrderStatusHistory>();
+
+    public DbSet<ReturnRequest> ReturnRequests => Set<ReturnRequest>();
+
+    public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
+
+    public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+
+    public DbSet<Settlement> Settlements => Set<Settlement>();
+
+    public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
