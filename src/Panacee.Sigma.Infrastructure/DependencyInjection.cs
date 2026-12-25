@@ -28,20 +28,21 @@ public static class DependencyInjection
         {
             options.AddInterceptors(sp.GetServices<ISaveChangesInterceptor>());
 
-            // SQL Server: connection strings use Server= and/or Initial Catalog=.
-            // Do not use Data Source= here — that pattern matches SQLite and would mis-route.
-            var cs = connectionString ?? string.Empty;
-            var csLower = cs.ToLowerInvariant();
-
-            if (csLower.Contains("server=") || csLower.Contains("initial catalog="))
+            var provider = builder.Configuration["DatabaseProvider"];
+            if (string.IsNullOrWhiteSpace(provider))
             {
-                options.UseSqlServer(connectionString, sql =>
+                provider = builder.Environment.IsProduction() ? "PostgreSQL" : "Sqlite";
+            }
+
+            if (string.Equals(provider, "PostgreSQL", StringComparison.OrdinalIgnoreCase))
+            {
+                options.UseNpgsql(connectionString, npgsql =>
                 {
-                    sql.EnableRetryOnFailure(
+                    npgsql.EnableRetryOnFailure(
                         maxRetryCount: 6,
                         maxRetryDelay: TimeSpan.FromSeconds(30),
-                        errorNumbersToAdd: null);
-                    sql.CommandTimeout(120);
+                        errorCodesToAdd: null);
+                    npgsql.CommandTimeout(120);
                 });
             }
             else
