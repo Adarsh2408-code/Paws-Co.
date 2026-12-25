@@ -111,7 +111,7 @@ namespace Microsoft.Extensions.DependencyInjection
 
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.Configure<FormOptions>(options => {
-                options.MultipartBodyLengthLimit = 100_000_000; // ~95.4 MiB
+                options.MultipartBodyLengthLimit = 104_857_600 + 1_048_576; // 100 MiB payload + 1 MiB multipart overhead
                 options.MemoryBufferThreshold = 1_048_576; // 1 MiB, spills multipart buffering to disk early
             });
 
