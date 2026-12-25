@@ -82,6 +82,9 @@ app.UseMiddleware<Panacee.Sigma.Web.Infrastructure.GlobalExceptionMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     await app.InitialiseDatabaseAsync();
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await Panacee.Sigma.Infrastructure.Data.Seeders.MarketplaceDevSeeder.SeedAsync(db);
 }
 else
 {

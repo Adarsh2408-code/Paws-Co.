@@ -25,5 +25,33 @@ public interface IApplicationDbContext
 
     DbSet<UserSession> UserSessions { get; }
 
+    DbSet<Sector> Sectors { get; }
+
+    DbSet<Category> Categories { get; }
+
+    DbSet<Brand> Brands { get; }
+
+    DbSet<SellerProfile> SellerProfiles { get; }
+
+    DbSet<SellerPickupAddress> SellerPickupAddresses { get; }
+
+    DbSet<SellerKycDocument> SellerKycDocuments { get; }
+
+    DbSet<SellerStatusHistory> SellerStatusHistories { get; }
+
+    DbSet<Product> Products { get; }
+
+    DbSet<ProductVariant> ProductVariants { get; }
+
+    DbSet<ProductMedia> ProductMedia { get; }
+
+    DbSet<WishlistItem> WishlistItems { get; }
+
+    DbSet<PetProfile> PetProfiles { get; }
+
+    DbSet<UserAddress> UserAddresses { get; }
+
+    DbSet<Coupon> Coupons { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
