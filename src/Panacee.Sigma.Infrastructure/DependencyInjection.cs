@@ -135,6 +135,19 @@ public static class DependencyInjection
             return sp.GetRequiredService<Panacee.Sigma.Infrastructure.Services.Payments.RazorpayPaymentGateway>();
         });
 
+        builder.Services.AddHostedService<Panacee.Sigma.Infrastructure.Services.Growth.ReplenishmentReminderService>();
+
+        builder.Services.AddHttpClient<Panacee.Sigma.Infrastructure.Services.Search.MeilisearchCatalogSearchService>();
+        builder.Services.AddScoped<Panacee.Sigma.Infrastructure.Services.Search.EfCatalogSearchService>();
+        builder.Services.AddScoped<ISearchService>(sp =>
+        {
+            var config = sp.GetRequiredService<IConfiguration>();
+            var provider = config["Search:Provider"];
+            return string.Equals(provider, "Meilisearch", StringComparison.OrdinalIgnoreCase)
+                ? sp.GetRequiredService<Panacee.Sigma.Infrastructure.Services.Search.MeilisearchCatalogSearchService>()
+                : sp.GetRequiredService<Panacee.Sigma.Infrastructure.Services.Search.EfCatalogSearchService>();
+        });
+
         builder.Services.AddAuthorization(options =>
         {
             options.AddPolicy(Policies.CanPurge, policy => policy.RequireRole(Roles.Administrator));
