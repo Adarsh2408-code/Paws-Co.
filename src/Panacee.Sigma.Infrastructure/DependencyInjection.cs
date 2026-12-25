@@ -48,8 +48,6 @@ public static class DependencyInjection
             {
                 options.UseSqlite(connectionString);
             }
-
-            options.ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning));
         });
 
 #if (UseAspire)
@@ -124,10 +122,8 @@ public static class DependencyInjection
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddTransient<IIdentityService, IdentityService>();
         builder.Services.AddTransient<Panacee.Sigma.Application.Common.Interfaces.IEmailSender, Panacee.Sigma.Infrastructure.Services.Email.EmailService>();
+        builder.Services.AddTransient<Panacee.Sigma.Application.Common.Interfaces.IFeatureFlagService, Panacee.Sigma.Infrastructure.Services.FeatureFlags.FeatureFlagService>();
 
-        builder.Services.AddSingleton<IChatService, Panacee.Sigma.Infrastructure.Services.Chat.EjabberdPollChatService>();
-        builder.Services.AddSingleton<IGroupMembershipEventPublisher, Panacee.Sigma.Infrastructure.Services.Chat.InMemoryGroupMembershipEventPublisher>();
-        builder.Services.AddScoped<IGroupMembershipService, Panacee.Sigma.Infrastructure.Services.Chat.GroupMembershipService>();
         builder.Services.AddSingleton<IAmazonS3>(_ =>
         {
             var regionName = builder.Configuration["AwsS3:Region"] ?? "eu-north-1";
@@ -144,20 +140,26 @@ public static class DependencyInjection
             return new AmazonS3Client(region);
         });
         builder.Services.AddTransient<IAwsMediaService, Panacee.Sigma.Infrastructure.Services.Media.AwsS3MediaService>();
-        builder.Services.AddTransient<IImageKitService, Panacee.Sigma.Infrastructure.Services.Media.ImageKitService>();
-
-        builder.Services.AddHttpClient<IEjabberdService, Panacee.Sigma.Infrastructure.Ejabberd.EjabberdService>()
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-            {
-                ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-            });
 
         builder.Services.AddSingleton<Panacee.Sigma.Infrastructure.rabbitmq.RabbitMqConnection>();
         builder.Services.AddTransient<IMediaPublisher, Panacee.Sigma.Infrastructure.rabbitmq.MediaPublisher>();
-        builder.Services.AddTransient<Panacee.Sigma.Infrastructure.rabbitmq.MediaConsumer>();
         builder.Services.AddTransient<INotificationQueueService, Panacee.Sigma.Infrastructure.rabbitmq.NotificationQueueService>();
 
         builder.Services.AddAuthorization(options =>
-            options.AddPolicy(Policies.CanPurge, policy => policy.RequireRole(Roles.Administrator)));
+        {
+            options.AddPolicy(Policies.CanPurge, policy => policy.RequireRole(Roles.Administrator));
+
+            // Marketplace policies
+            options.AddPolicy(Policies.SellerApprove, policy => policy.RequireRole(Roles.Administrator, Roles.Ops));
+            options.AddPolicy(Policies.SellerSuspend, policy => policy.RequireRole(Roles.Administrator, Roles.Ops));
+            options.AddPolicy(Policies.ProductModerate, policy => policy.RequireRole(Roles.Administrator, Roles.Ops, Roles.SupportAgent));
+            options.AddPolicy(Policies.OrderViewAll, policy => policy.RequireRole(Roles.Administrator, Roles.Ops, Roles.SupportAgent));
+            options.AddPolicy(Policies.OrderRefund, policy => policy.RequireRole(Roles.Administrator, Roles.Ops));
+            options.AddPolicy(Policies.SettlementRun, policy => policy.RequireRole(Roles.Administrator, Roles.Ops));
+            options.AddPolicy(Policies.SettlementApprove, policy => policy.RequireRole(Roles.Administrator, Roles.Ops));
+            options.AddPolicy(Policies.SectorConfigure, policy => policy.RequireRole(Roles.Administrator, Roles.Ops));
+            options.AddPolicy(Policies.FeatureFlagManage, policy => policy.RequireRole(Roles.Administrator));
+            options.AddPolicy(Policies.IsApprovedSeller, policy => policy.RequireRole(Roles.Seller, Roles.SellerStaff));
+        });
     }
 }

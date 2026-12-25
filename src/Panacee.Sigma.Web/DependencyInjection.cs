@@ -83,8 +83,6 @@ namespace Microsoft.Extensions.DependencyInjection
                 client.Timeout = TimeSpan.FromSeconds(10);
             });
 
-            builder.Services.AddHostedService<ScheduledPostsPublisher>();
-
             builder.Services.AddHttpContextAccessor();
 #if (!UseAspire)
             builder.Services.AddHealthChecks()

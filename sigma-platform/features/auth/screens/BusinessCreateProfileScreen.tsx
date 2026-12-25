@@ -6,7 +6,6 @@ import { ActivityIndicator, Alert, Image, Modal, Platform, Pressable, ScrollView
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { AuthStackParamList } from "../../../navigation/types";
 import {
-  useRegisterEjabberdMutation,
   useSendOtpMutation,
   useUpdateUserDetailsMeMutation,
 } from "../hooks/useAuthMutation";
@@ -45,7 +44,6 @@ export default function BusinessCreateProfileScreen() {
 
   const updateDetailsMutation = useUpdateUserDetailsMeMutation();
   const sendOtpMutation = useSendOtpMutation();
-  const registerEjabberdMutation = useRegisterEjabberdMutation();
 
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -223,11 +221,6 @@ export default function BusinessCreateProfileScreen() {
       });
 
       try {
-        const user = await RestAuthService.getCurrentUser();
-        await registerEjabberdMutation.mutateAsync({
-          username: String(user.profileId),
-          password: String(user.profileId),
-        });
         const fresh = await RestAuthService.getCurrentUser();
         const authUser = mapApiUserToAuth(fresh);
         await AuthStorage.saveUser(fresh);

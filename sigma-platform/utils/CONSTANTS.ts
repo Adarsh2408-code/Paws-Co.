@@ -19,12 +19,3 @@ const rawBase =
 export const API_BASE_URL = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
 export const API_TIMEOUT = 10000;
 
-/** Public share URL for posts (align with API when local). */
-export const PUBLIC_POST_URL_BASE = API_BASE_URL;
-
-/**
- * XMPP / Ejabberd host for MUC addresses (`room@conference.<host>`).
- * Keep in sync with server `Ejabberd:Host` (not the API URL).
- */
-export const EJABBERD_XMPP_HOST = "170.64.207.157";
-

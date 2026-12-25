@@ -73,56 +73,12 @@ public class CreateReportCommandHandler : IRequestHandler<CreateReportCommand, i
     {
         switch (targetType)
         {
-            case ReportTargetType.Post:
-                if (!int.TryParse(targetId, out var postId) ||
-                    !await _context.Posts.AsNoTracking().AnyAsync(p => p.Id == postId, cancellationToken))
-                {
-                    throw new AppValidationException(new[]
-                    {
-                        new ValidationFailure(nameof(CreateReportCommand.TargetId), "Report target post was not found."),
-                    });
-                }
-
-                break;
-            case ReportTargetType.Comment:
-                if (!int.TryParse(targetId, out var commentId) ||
-                    !await _context.Comments.AsNoTracking().AnyAsync(c => c.Id == commentId, cancellationToken))
-                {
-                    throw new AppValidationException(new[]
-                    {
-                        new ValidationFailure(nameof(CreateReportCommand.TargetId), "Report target comment was not found."),
-                    });
-                }
-
-                break;
-            case ReportTargetType.Course:
-                if (!int.TryParse(targetId, out var courseId) ||
-                    !await _context.Courses.AsNoTracking().AnyAsync(c => c.Id == courseId, cancellationToken))
-                {
-                    throw new AppValidationException(new[]
-                    {
-                        new ValidationFailure(nameof(CreateReportCommand.TargetId), "Report target course was not found."),
-                    });
-                }
-
-                break;
             case ReportTargetType.User:
                 if (!await _context.UserDetails.AsNoTracking().AnyAsync(u => u.UserId == targetId, cancellationToken))
                 {
                     throw new AppValidationException(new[]
                     {
                         new ValidationFailure(nameof(CreateReportCommand.TargetId), "Report target user was not found."),
-                    });
-                }
-
-                break;
-            case ReportTargetType.Story:
-                if (!int.TryParse(targetId, out var storyId) ||
-                    !await _context.StoriesTables.AsNoTracking().AnyAsync(s => s.Id == storyId, cancellationToken))
-                {
-                    throw new AppValidationException(new[]
-                    {
-                        new ValidationFailure(nameof(CreateReportCommand.TargetId), "Report target story was not found."),
                     });
                 }
 

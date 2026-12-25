@@ -34,14 +34,6 @@ public class SearchUsersQueryHandler : IRequestHandler<SearchUsersQuery, List<Us
                 .AsNoTracking()
                 .Where(u => !string.IsNullOrWhiteSpace(u.UserName));
 
-            if (!string.IsNullOrEmpty(me))
-            {
-                seedQuery = seedQuery.Where(u =>
-                    !_context.UserBlocks.Any(b =>
-                        (b.BlockerId == me && b.BlockedUserId == u.UserId) ||
-                        (b.BlockerId == u.UserId && b.BlockedUserId == me)));
-            }
-
             return await seedQuery
                 .OrderBy(u => u.UserName)
                 .Select(u => new UserDetailDto
@@ -78,14 +70,6 @@ public class SearchUsersQueryHandler : IRequestHandler<SearchUsersQuery, List<Us
             .Where(u =>
                 u.UserName.ToLower().Contains(qLower) ||
                 u.FullName.ToLower().Contains(qLower));
-
-        if (!string.IsNullOrEmpty(me))
-        {
-            candidatesQuery = candidatesQuery.Where(u =>
-                !_context.UserBlocks.Any(b =>
-                    (b.BlockerId == me && b.BlockedUserId == u.UserId) ||
-                    (b.BlockerId == u.UserId && b.BlockedUserId == me)));
-        }
 
         var candidates = await candidatesQuery
             .Take(80)

@@ -8,4 +8,8 @@ public enum ReportTargetType
     Story = 4,
     Message = 5,
     Course = 6,
+    Product = 7,
+    Seller = 8,
+    Order = 9,
+    Review = 10,
 }

@@ -110,9 +110,3 @@ export function useUpdateUserDetailsMeMutation() {
     },
   });
 }
-
-export function useRegisterEjabberdMutation() {
-  return useMutation<unknown, Error, { username: string; password: string }>({
-    mutationFn: (credentials) => RestAuthService.registerEjabberd(credentials),
-  });
-}

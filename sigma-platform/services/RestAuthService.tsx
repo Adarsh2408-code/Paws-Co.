@@ -58,11 +58,6 @@ const RestAuthService = {
     await ApiClient.patch('/UserDetails/me', body);
   },
 
-  async registerEjabberd(credentials: { username: string; password: string }): Promise<any> {
-    const response = await ApiClient.post('/Chat/register-ejabberd', credentials);
-    return response.data;
-  },
-
   async logout(): Promise<void> {
     await ApiClient.post('/Auth/logout', {});
   },
@@ -70,11 +65,6 @@ const RestAuthService = {
   /** Rotates security stamp so other sessions lose validity (and this device after token expiry). */
   async logoutAllSessions(): Promise<void> {
     await ApiClient.post('/Auth/logout-all', {});
-  },
-
-  async connectEjabberd(username: string, password: string): Promise<any> {
-    const response = await ApiClient.post('/Chat/connect', { username, password });
-    return response.data;
   },
 
   async getCurrentUser(): Promise<any> {

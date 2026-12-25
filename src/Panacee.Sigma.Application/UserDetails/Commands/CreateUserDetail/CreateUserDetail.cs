@@ -55,21 +55,15 @@ public class CreateUserDetailCommandHandler : IRequestHandler<CreateUserDetailCo
     private readonly IApplicationDbContext _context;
     private readonly IUser _currentUser;
     private readonly IIdentityService _identityService;
-    private readonly IEjabberdService _ejabberdService;
-    private readonly IGroupMembershipService _groupMembershipService;
 
     public CreateUserDetailCommandHandler(
         IApplicationDbContext context,
         IUser currentUser,
-        IIdentityService identityService,
-        IEjabberdService ejabberdService,
-        IGroupMembershipService groupMembershipService)
+        IIdentityService identityService)
     {
         _context = context;
         _currentUser = currentUser;
         _identityService = identityService;
-        _ejabberdService = ejabberdService;
-        _groupMembershipService = groupMembershipService;
     }
 
     public async Task<UserDetailDto> Handle(CreateUserDetailCommand request, CancellationToken cancellationToken)
@@ -174,20 +168,6 @@ public class CreateUserDetailCommandHandler : IRequestHandler<CreateUserDetailCo
             TwitterUrl = entity.TwitterUrl,
             InstagramUrl = entity.InstagramUrl,
         };
-
-        try
-        {
-            var ejabberdUser = entity.Id.ToString();
-            await _ejabberdService.RegisterUserAsync(ejabberdUser, ejabberdUser);
-            if (isNew)
-            {
-                await _groupMembershipService.AssignDefaultRoomsAsync(entity.UserId, cancellationToken);
-            }
-        }
-        catch
-        {
-            // UserDetails is already persisted; chat provisioning must not fail the profile update.
-        }
 
         return dto;
     }
