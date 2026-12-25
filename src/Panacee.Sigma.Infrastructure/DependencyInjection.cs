@@ -120,6 +120,21 @@ public static class DependencyInjection
         builder.Services.AddTransient<IMediaPublisher, Panacee.Sigma.Infrastructure.rabbitmq.MediaPublisher>();
         builder.Services.AddTransient<INotificationQueueService, Panacee.Sigma.Infrastructure.rabbitmq.NotificationQueueService>();
 
+        builder.Services.AddHttpClient<Panacee.Sigma.Infrastructure.Services.Payments.RazorpayPaymentGateway>();
+        builder.Services.AddScoped<IPaymentGateway>(sp =>
+        {
+            var config = sp.GetRequiredService<IConfiguration>();
+            var env = sp.GetRequiredService<IHostEnvironment>();
+            var keySecret = config["Razorpay:KeySecret"];
+
+            if ((env.IsDevelopment() || env.IsEnvironment("Testing")) && string.IsNullOrWhiteSpace(keySecret))
+            {
+                return new Panacee.Sigma.Infrastructure.Services.Payments.MockPaymentGateway();
+            }
+
+            return sp.GetRequiredService<Panacee.Sigma.Infrastructure.Services.Payments.RazorpayPaymentGateway>();
+        });
+
         builder.Services.AddAuthorization(options =>
         {
             options.AddPolicy(Policies.CanPurge, policy => policy.RequireRole(Roles.Administrator));

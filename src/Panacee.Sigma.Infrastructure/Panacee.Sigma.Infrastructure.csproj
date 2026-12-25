@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>Panacee.Sigma.Infrastructure</RootNamespace>
     <AssemblyName>Panacee.Sigma.Infrastructure</AssemblyName>
