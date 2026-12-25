@@ -1,0 +1,136 @@
+{
+  "common": {
+    "appName": "Paws-Co.",
+    "tagline": "हर साथी के लिए सोच-समझकर चुनी गई ज़रूरतें",
+    "back": "वापस",
+    "retry": "पुनः प्रयास करें",
+    "apply": "लागू करें",
+    "reset": "रीसेट",
+    "save": "सहेजें",
+    "cancel": "रद्द करें",
+    "remove": "हटाएं",
+    "delete": "मिटाएं",
+    "add": "जोड़ें",
+    "close": "बंद करें",
+    "seeAll": "सभी देखें",
+    "inStock": "स्टॉक में",
+    "lowStock": "कम स्टॉक",
+    "outOfStock": "स्टॉक समाप्त",
+    "verifiedSeller": "सत्यापित विक्रेता"
+  },
+  "tabs": {
+    "home": "होम",
+    "categories": "श्रेणियाँ",
+    "cart": "कार्ट",
+    "account": "खाता"
+  },
+  "home": {
+    "deliveryAvailability": "डिलीवरी उपलब्धता",
+    "pincodePlaceholder": "6 अंकों का पिनकोड दर्ज करें",
+    "check": "जांचें",
+    "searchPlaceholder": "भोजन, खिलौने, ट्रीट्स, ग्रूमिंग खोजें...",
+    "search": "खोजें",
+    "shopForPet": "{{name}} के लिए खरीदारी करें",
+    "topRated": "शीर्ष रेटेड",
+    "newArrivals": "नए उत्पाद",
+    "featured": "विशेष उत्पाद"
+  },
+  "categories": {
+    "title": "श्रेणियाँ",
+    "productsCount": "{{count}} उत्पाद"
+  },
+  "search": {
+    "title": "खोजें",
+    "filters": "फ़िल्टर",
+    "brand": "ब्रांड",
+    "lifeStage": "आयु वर्ग",
+    "breedSize": "नस्ल का आकार",
+    "priceRange": "मूल्य सीमा (₹)",
+    "minRating": "न्यूनतम रेटिंग",
+    "inStockOnly": "केवल स्टॉक में",
+    "applyFilters": "फ़िल्टर लागू करें"
+  },
+  "product": {
+    "selectVariant": "वेरिएंट चुनें",
+    "deliveryAndCod": "डिलीवरी और COD जांच",
+    "description": "विवरण",
+    "returnPolicy": "वापसी नीति",
+    "consumableNotice": "उपभोग्य उत्पाद सूचना",
+    "customerReviews": "ग्राहक समीक्षाएँ",
+    "writeReview": "समीक्षा लिखें",
+    "addToCart": "कार्ट में जोड़ें",
+    "addedToCart": "कार्ट में जोड़ा गया"
+  },
+  "cart": {
+    "title": "कार्ट",
+    "emptyTitle": "आपका कार्ट खाली है",
+    "emptyMessage": "अपने पालतू जानवरों के लिए भोजन, ट्रीट्स और खिलौने देखें।",
+    "browseCatalog": "कैटलॉग देखें",
+    "coupon": "कूपन",
+    "couponPlaceholder": "कूपन कोड दर्ज करें",
+    "priceBreakdown": "मूल्य विवरण",
+    "subtotal": "उप-योग",
+    "discount": "कूपन छूट",
+    "shipping": "शिपिंग",
+    "gst": "GST (शामिल)",
+    "grandTotal": "कुल योग",
+    "proceedToCheckout": "चेकआउट पर जाएं",
+    "signInToCheckout": "चेकआउट के लिए साइन इन करें"
+  },
+  "checkout": {
+    "title": "चेकआउट",
+    "deliveryAddress": "डिलीवरी पता",
+    "paymentMethod": "भुगतान विधि",
+    "codUnavailable": "कैश ऑन डिलीवरी केवल ₹3,000 तक के ऑर्डर पर उपलब्ध है।",
+    "placeOrder": "ऑर्डर करें",
+    "orderConfirmed": "ऑर्डर की पुष्टि हुई",
+    "trackOrder": "ऑर्डर ट्रैक करें"
+  },
+  "orders": {
+    "title": "मेरे ऑर्डर",
+    "trackingTimeline": "ट्रैकिंग टाइमलाइन",
+    "cancelOrder": "ऑर्डर रद्द करें",
+    "requestReturn": "वापसी का अनुरोध करें",
+    "emptyTitle": "अभी कोई ऑर्डर नहीं"
+  },
+  "account": {
+    "title": "खाता",
+    "language": "भाषा",
+    "english": "English",
+    "hindi": "हिन्दी",
+    "orders": "ऑर्डर",
+    "addresses": "पते",
+    "wishlist": "विशलिस्ट",
+    "myPets": "मेरे पालतू",
+    "sellerDashboard": "विक्रेता डैशबोर्ड",
+    "signOut": "साइन आउट"
+  },
+  "wishlist": {
+    "title": "विशलिस्ट",
+    "moveToCart": "कार्ट में ले जाएं",
+    "emptyTitle": "आपकी विशलिस्ट खाली है"
+  },
+  "addresses": {
+    "title": "पते",
+    "newAddress": "नया पता",
+    "setDefault": "डिफ़ॉल्ट सेट करें",
+    "emptyTitle": "कोई सहेजा गया पता नहीं"
+  },
+  "pets": {
+    "title": "मेरे पालतू",
+    "addPet": "पालतू प्रोफ़ाइल जोड़ें",
+    "dietaryTags": "आहार टैग (अल्पविराम से अलग)",
+    "emptyTitle": "अभी कोई पालतू नहीं जोड़ा गया"
+  },
+  "auth": {
+    "signInTitle": "Paws-Co. में साइन इन करें",
+    "signInSubtitle": "अपने ऑर्डर, पते, विशलिस्ट और पालतू प्रोफ़ाइल देखें।",
+    "signInCta": "साइन इन करें या खाता बनाएं"
+  },
+  "errors": {
+    "generic": "कुछ गलत हो गया। कृपया पुनः प्रयास करें।",
+    "loadCatalog": "उत्पाद लोड नहीं हो सके।",
+    "loadCategories": "श्रेणियाँ लोड नहीं हो सकीं।",
+    "loadOrders": "ऑर्डर लोड नहीं हो सके।"
+  }
+}

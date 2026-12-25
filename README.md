@@ -1,149 +1,90 @@
-# Clean Architecture Solution Template
+# Paws-Co.
 
-[![Build](https://github.com/jasontaylordev/CleanArchitecture/actions/workflows/build.yml/badge.svg)](https://github.com/jasontaylordev/CleanArchitecture/actions/workflows/build.yml)
-[![CodeQL](https://github.com/jasontaylordev/CleanArchitecture/actions/workflows/codeql.yml/badge.svg)](https://github.com/jasontaylordev/CleanArchitecture/actions/workflows/codeql.yml)
-[![Nuget](https://img.shields.io/nuget/v/Clean.Architecture.Solution.Template?label=NuGet)](https://www.nuget.org/packages/Clean.Architecture.Solution.Template)
-[![Nuget](https://img.shields.io/nuget/dt/Clean.Architecture.Solution.Template?label=Downloads)](https://www.nuget.org/packages/Clean.Architecture.Solution.Template)
-![Twitter Follow](https://img.shields.io/twitter/follow/jasontaylordev?label=Follow&style=social)
+A flat editorial, multi-seller pet care marketplace built with **.NET**, **PostgreSQL**, **RabbitMQ**, **Python media worker**, and **React Native (Expo)**.
 
-The goal of this template is to provide a straightforward and efficient approach to enterprise application development, leveraging the power of Clean Architecture and ASP.NET Core. Using this template, you can effortlessly create a Single Page App (SPA) with ASP.NET Core and Angular or React, while adhering to the principles of Clean Architecture. Getting started is easy - simply install the **.NET template** (see below for full details).
+## Technology Stack
 
-If you find this project useful, please give it a star. Thanks! ⭐
+- **Backend API**: ASP.NET Core / Clean Architecture (`Sigma.slnx`, `src/`)
+- **Database**: PostgreSQL with Entity Framework Core
+- **Messaging**: RabbitMQ (async media processing & events)
+- **Media Worker**: Python (`pythonWorker/`)
+- **Mobile App**: React Native + Expo SDK 54 + TypeScript + TanStack Query (`sigma-platform/`)
+- **E2E Testing**: Playwright (`playWright/`)
+- **CI**: GitHub Actions (`.github/workflows/ci.yml`)
 
-## Getting Started
+## Repository Architecture
 
-The following prerequisites are required to build and run the solution:
-
-- [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (latest version)
-- [Node.js](https://nodejs.org/) (latest LTS, only required if you are using Angular or React)
-
-The easiest way to get started is to install the [.NET template](https://www.nuget.org/packages/Clean.Architecture.Solution.Template):
-```
-dotnet new install Clean.Architecture.Solution.Template
-```
-
-Once installed, create a new solution using the template. You can choose to use Angular, React, or create a Web API-only solution. Specify the client framework using the `-cf` or `--client-framework` option, and provide the output directory where your project will be created. Here are some examples:
-
-To create a Single-Page Application (SPA) with Angular and ASP.NET Core:
-```bash
-dotnet new ca-sln --client-framework Angular --output YourProjectName
+```text
+.
+├── src/                  # .NET Clean Architecture backend (Web, Application, Domain, Infrastructure)
+├── tests/                # .NET unit & integration tests
+├── sigma-platform/       # Expo React Native buyer mobile app (design system, API layer, buyer journey)
+├── pythonWorker/         # Python RabbitMQ media processing worker
+├── playWright/           # Playwright E2E marketplace test suite
+├── infra/                # Infrastructure as Code / Docker configs
+├── .github/workflows/    # GitHub Actions CI pipeline
+└── Sigma.slnx            # .NET solution file
 ```
 
-To create a SPA with React and ASP.NET Core:
-```bash
-dotnet new ca-sln -cf React -o YourProjectName
+## Local Development Setup
+
+### Backend (.NET API)
+```powershell
+dotnet build Sigma.slnx
+dotnet test Sigma.slnx
 ```
 
-To create a ASP.NET Core Web API-only solution:
-```bash
-dotnet new ca-sln -cf None -o YourProjectName
+### EF Core Migrations
+```powershell
+dotnet ef migrations add <MigrationName> --project src/Panacee.Sigma.Infrastructure --startup-project src/Panacee.Sigma.Web
+dotnet ef database update --project src/Panacee.Sigma.Infrastructure --startup-project src/Panacee.Sigma.Web
 ```
 
-Launch the app:
-```bash
-cd src/Web
-dotnet run
+### Python Media Worker
+```powershell
+cd pythonWorker
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pytest -v
 ```
 
-To learn more, run the following command:
-```bash
-dotnet new ca-sln --help
+### Mobile App (Expo / React Native)
+```powershell
+cd sigma-platform
+npm install
+npx tsc --noEmit
+npm test
+npm start
+# For Expo Web (targeted by Playwright on port 8082):
+npm run web
 ```
 
-You can create use cases (commands or queries) by navigating to `./src/Application` and running `dotnet new ca-usecase`. Here are some examples:
-
-To create a new command:
-```bash
-dotnet new ca-usecase --name CreateTodoList --feature-name TodoLists --usecase-type command --return-type int
+### Playwright E2E Tests
+```powershell
+cd playWright
+npm install
+npx tsc --noEmit
+npx playwright test
 ```
 
-To create a query:
-```bash
-dotnet new ca-usecase -n GetTodos -fn TodoLists -ut query -rt TodosVm
-```
+## Environment Variable Matrix
 
-To learn more, run the following command:
-```bash
-dotnet new ca-usecase --help
-```
+| Area | Variable | Purpose |
+| --- | --- | --- |
+| Mobile (`sigma-platform`) | `API_BASE_URL` | Backend REST API base URL (configured in `utils/CONSTANTS.ts`) |
+| Playwright (`playWright`) | `E2E_BASE_URL` | Expo Web URL (default `http://localhost:8082`) |
+| Playwright (`playWright`) | `E2E_API_BASE_URL` | Backend API URL (default `http://localhost:5000`) |
+| Playwright (`playWright`) | `E2E_BUYER_EMAIL` / `E2E_BUYER_PASSWORD` | Seeded buyer account for auth E2E |
+| Backend (`src`) | `ConnectionStrings__DefaultConnection` | PostgreSQL connection string (do not commit secrets) |
+| Backend (`src`) | `RabbitMQ__*` | RabbitMQ host, port, credentials |
+| Backend (`src`) | `Razorpay__*` | Razorpay keys (server-side only; never in mobile app) |
 
-## Database
+## Deployment & Production Readiness Checklist
 
-The template supports [PostgreSQL](https://www.postgresql.org), [SQLite](https://www.sqlite.org/) (default), and [SQL Server](https://learn.microsoft.com/en-us/sql/sql-server/what-is-sql-server). Specify the database to use with the `--database` option:
-
-```bash
-dotnet new ca-sln --database [postgresql|sqlite|sqlserver]
-```
-
-On application startup, the database is automatically **deleted**, **recreated**, and **seeded** using `ApplicationDbContextInitialiser`. This is a practical strategy for early development, avoiding the overhead of maintaining migrations while keeping the schema and sample data in sync with the domain model.
-
-This process includes:
-
-- Deleting the existing database  
-- Recreating the schema from the current model  
-- Seeding default roles, users, and data  
-
-For production environments, consider using EF Core migrations or migration bundles during deployment.  
-For more information, see [Database Initialisation Strategies for EF Core](https://jasontaylor.dev/ef-core-database-initialisation-strategies).
-
-## Deploy
-
-This template is structured to follow the Azure Developer CLI (azd). You can learn more about `azd` in the [official documentation](https://learn.microsoft.com/en-us/azure/developer/azure-developer-cli). To get started:
-
-```bash
-# Log in to Azure
-azd auth login
-
-# Provision and deploy to Azure
-azd up
-```
-
-To set up a CI/CD pipeline (GitHub Actions or Azure DevOps):
-
-```bash
-azd pipeline config
-```
-
-## API Documentation
-
-This template includes built-in API documentation using [ASP.NET Core OpenAPI](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/overview) and [Scalar](https://scalar.com/). Once the application is running, navigate to `/scalar` to explore the API using the Scalar UI.
-
-The OpenAPI specification is generated at build time and written to `wwwroot/openapi/v1.json`.
-
-## Technologies
-
-* [ASP.NET Core 10](https://docs.microsoft.com/en-us/aspnet/core/introduction-to-aspnet-core)
-* [Entity Framework Core 10](https://docs.microsoft.com/en-us/ef/core/)
-* [Angular 21](https://angular.dev/) or [React 19](https://react.dev/)
-* [MediatR](https://github.com/jbogard/MediatR)
-* [AutoMapper](https://automapper.org/)
-* [FluentValidation](https://fluentvalidation.net/)
-* [NUnit](https://nunit.org/), [Shouldly](https://docs.shouldly.org/), [Moq](https://github.com/devlooped/moq) & [Respawn](https://github.com/jbogard/Respawn)
-* [Scalar](https://scalar.com/)
-
-## Versions
-The main branch is now on .NET 10.0. The following previous versions are available:
-
-* [9.0](https://github.com/jasontaylordev/CleanArchitecture/tree/net9.0)
-* [8.0](https://github.com/jasontaylordev/CleanArchitecture/tree/net8.0)
-* [7.0](https://github.com/jasontaylordev/CleanArchitecture/tree/net7.0)
-* [6.0](https://github.com/jasontaylordev/CleanArchitecture/tree/net6.0)
-* [5.0](https://github.com/jasontaylordev/CleanArchitecture/tree/net5.0)
-* [3.1](https://github.com/jasontaylordev/CleanArchitecture/tree/netcore3.1)
-
-## Learn More
-
-* [Clean Architecture with ASP.NET Core 3.0 (GOTO 2019)](https://youtu.be/dK4Yb6-LxAk)
-* [Clean Architecture with .NET Core: Getting Started](https://jasontaylor.dev/clean-architecture-getting-started/)
-
-## Support
-
-If you are having problems, please let me know by [raising a new issue](https://github.com/jasontaylordev/CleanArchitecture/issues/new/choose).
-
-## License
-
-This project is licensed with the [MIT license](LICENSE).
-
-# NewJTCAwithPG
-# SIGMA
-# Sigma_backend
+- **Managed PostgreSQL**: Provision an India-region managed Postgres instance, enable automated daily snapshots and point-in-time recovery, and run EF Core migrations as a release step.
+- **RabbitMQ**: Use a managed/HA broker with TLS enabled and durable queues for media jobs.
+- **Cloudflare R2 Storage**: Store product images/videos in an R2 bucket with WebP card/full variants and public CDN caching.
+- **Cloudflare Pages**: Deploy `web-portal` / static Expo Web build with environment-specific API URLs.
+- **India VPS / Container Deployment**: Place the .NET API behind HTTPS reverse proxy, restrict DB/RabbitMQ to private networking, configure health checks, structured logs, and zero-downtime restarts.
+- **Backup & Recovery**: Verify weekly restore drills from PostgreSQL backups and R2 object versioning.

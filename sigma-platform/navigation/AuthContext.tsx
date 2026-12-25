@@ -5,6 +5,7 @@ import RestAuthService from "../services/RestAuthService";
 import { isAdminUser, isModeratorUser } from "../utils/authRoles";
 import { hasTier, resolveUserTier, type AccountTier } from "../utils/accountTier";
 import { useGroupMembershipSync } from "../features/feed/hooks/useGroupMembershipSync";
+import { cartApi } from "../services/cartApi";
 
 type AuthContextValue = {
   isAuthenticated: boolean;
@@ -65,7 +66,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setRoles([]);
         return;
       }
-      
+
+      cartApi.mergeGuestCartIntoServer().catch((e) => {
+        console.warn("AuthProvider: Guest cart merge failed", e);
+      });
+
       setIsRolesLoading(true);
       try {
         const fetchedRoles = await RestAuthService.getUserRoles();
